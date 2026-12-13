@@ -8,3 +8,9 @@ input, button { font: inherit; padding: .5rem .7rem; border: 1px solid #799183; 
 button { background: #174e36; color: white; cursor: pointer; }
 button:disabled { opacity: .65; cursor: wait; }
 :focus-visible { outline: 3px solid #956224; outline-offset: 2px; }
+
+#account > form, #account > section { margin-top: 1.25rem; }
+input, select { min-width: 0; }
+select { font: inherit; color: inherit; padding: .5rem .7rem; border: 1px solid #799183; border-radius: .35rem; }
+label:has(input[type="checkbox"]) { display: flex; align-items: start; gap: .5rem; }
+#profile-status:empty, #search-status:empty, #golfer-results:empty { display: none; }

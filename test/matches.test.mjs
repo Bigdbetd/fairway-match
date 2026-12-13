@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { initializeAccounts } from '../accounts.mjs';
 import { initializeMatches } from '../matches.mjs';
+import { initializeProfiles } from '../profiles.mjs';
 import { createApp } from '../app.mjs';
 
 test('golfers can create, find, and join a match subject to capacity', async (t) => {
@@ -13,6 +14,7 @@ test('golfers can create, find, and join a match subject to capacity', async (t)
     t.after(() => db.close());
     await initializeAccounts(db);
     await initializeMatches(db);
+    await initializeProfiles(db);
     const server = createApp(db).listen(0, '127.0.0.1');
     t.after(() => new Promise((resolve) => server.close(resolve)));
     await once(server, 'listening');
@@ -42,6 +44,21 @@ test('golfers can create, find, and join a match subject to capacity', async (t)
   const host = await golfer('host');
   const guest = await golfer('guest');
   const extra = await golfer('extra');
+  const profile = { city: ' Hattiesburg ', skill: 'intermediate', availability: 'Saturday mornings', discoverable: true };
+  const get = (path, cookie = '') => fetch(base + path, { headers: { cookie } });
+  const search = '/api/golfers?city=hattie&skill=intermediate';
+  assert.equal((await get(search)).status, 401);
+  assert.deepEqual(await (await get('/api/profile', host)).json(), { profile: null });
+  assert.equal((await post('/api/profile', { ...profile, skill: 'invalid' }, host)).status, 400);
+  assert.equal((await post('/api/profile', { ...profile, accountId: -1 }, host)).status, 200);
+  assert.deepEqual(await (await get(search, guest)).json(), {
+    golfers: [{ displayName: 'host', city: 'Hattiesburg', skill: 'intermediate', availability: 'Saturday mornings' }]
+  });
+  assert.deepEqual(await (await get(search, host)).json(), { golfers: [] });
+  assert.deepEqual(await (await get('/api/profile', host)).json(), { profile: { ...profile, city: 'Hattiesburg' } });
+  assert.equal((await post('/api/profile', { ...profile, discoverable: false }, host)).status, 200);
+  assert.deepEqual(await (await get(search, guest)).json(), { golfers: [] });
+
   const details = {
     course: 'Lake Club', teeTime: new Date(Date.now() + 86400000).toISOString(),
     format: 'casual', capacity: 2
