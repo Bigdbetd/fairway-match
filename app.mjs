@@ -4,6 +4,8 @@ import { getAccount, registerAccount, sessionLifetimeMs, signIn, signOut } from 
 
 import { createMatch, joinMatch, listMatches } from './matches.mjs';
 
+import { findGolfers, getProfile, saveProfile } from './profiles.mjs';
+
 const cookieName = 'fairway_session';
 
 function readToken(req) {
@@ -63,11 +65,27 @@ export function createApp(db, { secureCookies = true } = {}) {
     res.sendStatus(204);
   });
 
-  app.use('/api/matches', async (req, res, next) => {
+  app.use(['/api/matches', '/api/profile', '/api/golfers'], async (req, res, next) => {
     const account = await getAccount(db, readToken(req));
-    if (!account) return res.status(401).json({ error: 'Sign in to manage matches' });
+    if (!account) return res.status(401).json({ error: 'Sign in to continue' });
     res.locals.account = account;
     next();
+  });
+
+  app.get('/api/profile', async (_req, res) => {
+    res.json({ profile: await getProfile(db, res.locals.account.id) });
+  });
+
+  app.post('/api/profile', async (req, res) => {
+    const profile = await saveProfile(db, res.locals.account.id, req.body);
+    if (!profile) return res.status(400).json({ error: 'Enter a city and select a skill level' });
+    res.json({ profile });
+  });
+
+  app.get('/api/golfers', async (req, res) => {
+    const golfers = await findGolfers(db, res.locals.account.id, req.query);
+    if (!golfers) return res.status(400).json({ error: 'Invalid golfer search filters' });
+    res.json({ golfers });
   });
 
   app.post('/api/matches', async (req, res) => {

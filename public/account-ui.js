@@ -8,7 +8,14 @@ const signInForm = document.querySelector('#sign-in');
 function showAccount(account) {
   forms.hidden = Boolean(account);
   accountPanel.hidden = !account;
-  if (!account) matchList.replaceChildren();
+  if (!account) {
+    matchList.replaceChildren();
+    profileForm.reset();
+    searchForm.reset();
+    golferResults.replaceChildren();
+    profileStatus.textContent = '';
+    searchStatus.textContent = '';
+  }
   document.querySelector('#account-name').textContent = account ? `Welcome, ${account.displayName}` : '';
 }
 
@@ -85,6 +92,75 @@ function handleForm(selector, submit) {
   });
 }
 
+const profileForm = document.querySelector('#profile');
+const profileStatus = document.querySelector('#profile-status');
+const searchForm = document.querySelector('#golfer-search');
+const searchStatus = document.querySelector('#search-status');
+const golferResults = document.querySelector('#golfer-results');
+
+function fillProfile(profile) {
+  profileForm.reset();
+  if (!profile) return;
+  for (const field of ['city', 'skill', 'availability']) {
+    profileForm.elements[field].value = profile[field];
+  }
+  profileForm.elements.discoverable.checked = profile.discoverable;
+}
+
+async function loadProfile() {
+  const save = profileForm.querySelector('button');
+  save.disabled = true;
+  try {
+    const { profile } = await request('/api/profile');
+    if (!accountPanel.hidden) fillProfile(profile);
+  } catch (error) {
+    profileStatus.textContent = error.message;
+  } finally {
+    save.disabled = false;
+  }
+}
+
+profileForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const fields = Object.fromEntries(new FormData(profileForm));
+  const save = profileForm.querySelector('button');
+  save.disabled = true;
+  try {
+    const { profile } = await request('/api/profile', { ...fields, discoverable: fields.discoverable === 'on' });
+    if (!accountPanel.hidden) {
+      fillProfile(profile);
+      profileStatus.textContent = 'Profile saved.';
+    }
+  } catch (error) {
+    profileStatus.textContent = error.message;
+  } finally {
+    save.disabled = false;
+  }
+});
+
+searchForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const search = searchForm.querySelector('button');
+  search.disabled = true;
+  golferResults.replaceChildren();
+  searchStatus.textContent = 'Searching…';
+  try {
+    const filters = new URLSearchParams(new FormData(searchForm));
+    const { golfers } = await request(`/api/golfers?${filters}`);
+    if (accountPanel.hidden) return;
+    searchStatus.textContent = golfers.length ? '' : 'No golfers match these filters.';
+    for (const golfer of golfers) {
+      const item = document.createElement('li');
+      item.textContent = [golfer.displayName, golfer.city, golfer.skill, golfer.availability].filter(Boolean).join(' · ');
+      golferResults.append(item);
+    }
+  } catch (error) {
+    searchStatus.textContent = error.message;
+  } finally {
+    search.disabled = false;
+  }
+});
+
 handleForm('#register', async (fields) => {
   await request('/api/accounts', fields);
   signInForm.elements.email.value = fields.email.trim().toLowerCase();
@@ -95,7 +171,7 @@ handleForm('#register', async (fields) => {
 handleForm('#sign-in', async (fields) => {
   const { account } = await request('/api/sessions', fields);
   showAccount(account);
-  await refreshMatches();
+  await Promise.all([loadProfile(), refreshMatches()]);
 });
 
 handleForm('#create-match', async (fields) => {
@@ -122,7 +198,7 @@ const session = await fetch('/api/session').catch(() => null);
 if (session?.ok) {
   const { account } = await session.json();
   showAccount(account);
-  await refreshMatches();
+  await Promise.all([loadProfile(), refreshMatches()]);
 } else {
   showAccount();
   if (session?.status !== 401) status.textContent = 'Account service is temporarily unavailable.';

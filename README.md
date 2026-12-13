@@ -2,7 +2,7 @@
 
 Fairway Match is a golf matchmaking application in development for recreational golfers, college students, and local golf groups. It brings player discovery, tournament partner openings, and friendly competition into one place.
 
-## Planned core features
+## Product roadmap
 - Player profiles with city, skill level, and availability.
 - Match creation with course, date, format, participants, optional agreed stakes, and final results. Payments are handled outside the app.
 - Partner finder for rounds and tournaments.
@@ -23,7 +23,8 @@ The final release will include an AI match-description assistant through a backe
 
 ## Delivery plan
 - Sprint 1, through the end of Unit 12: MVP with account access, profiles, match creation/listing, joining a match, persistent data, tests, and a deployed application.
-- Sprint 2, Units 13-14: player discovery, partner finder, squads/challenges, agreed stakes/results, AI description assistant, expanded tests, and final documentation.
+- Sprint 2, Unit 13: automated test and deployment pipeline.
+- Sprint 3, Unit 14: editable golfer profiles, opt-in golfer discovery, and regression checks. Tournament openings, squads, results, and AI invitations remain roadmap items.
 
 ## Project status
 The Unit 12 MVP lets a golfer register and sign in, create a round, and let another signed-in golfer find and join it. The host takes one seat. Once a match fills, it stays visible to the golfers who joined it.
@@ -33,7 +34,7 @@ The Unit 12 MVP lets a golfer register and sign in, create a round, and let anot
 | FM-4 Account access | Implemented in [PR #1](https://github.com/Bigdbetd/fairway-match/pull/1) |
 | FM-7 Match creation | Implemented in [PR #2](https://github.com/Bigdbetd/fairway-match/pull/2) |
 | FM-8 Browse and join | Implemented in [PR #3](https://github.com/Bigdbetd/fairway-match/pull/3) |
-| FM-5 Profile editing | Deferred to keep Sprint 1 focused on the round flow |
+| FM-5 and FM-6 | Implemented for Unit 14. Profile editing is available to existing accounts, and discovery is opt-in. |
 | FM-14 Deployment | Docker verified on two Ubuntu runners. The Cloud Run revision is live and serves the public landing page. |
 
 ## Run with Docker
@@ -127,3 +128,11 @@ Use a GitHub OIDC provider limited to this repository and the main branch, and g
 Sprint review: The baseline account and match suites pass locally and the existing Cloud Run landing page responds. Verify the first automated main deployment in the Actions run before closing the sprint.
 
 Retrospective: Reusing the Docker checks keeps local and CI verification aligned. Cloud identity should be provisioned early so the deployment job can be verified before feature release.
+
+## Unit 14 golfer discovery
+
+Sign in and open **My golfer profile**. Enter your city, skill level, and optional availability, then save. Select **Show my profile to signed-in golfers** to appear in discovery. Clear the box and save to hide your profile again. Use **Find golfers** to search by city or skill. Results show up to 50 opt-in profiles and expose only display name, city, skill level and availability.
+
+The server creates the profile table on startup for both existing and new deployments. Existing users can fill in their profiles without registering again. The round smoke test verifies legacy accounts, opt-in visibility, persistence, filtering, and the original create/join flow.
+
+ChatGPT assisted with implementation and review of the profile schema, validation, search and regression coverage. The integrated smoke test checks that discovery requires sign-in and that the requesting golfer can control profile visibility.
