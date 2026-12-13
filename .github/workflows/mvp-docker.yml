@@ -63,5 +63,5 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v3
       - name: Deploy tested commit and verify public service
         env:
-          PROJECT: ${{ vars.GCP_PROJECT_ID }}
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
         run: bash scripts/deploy-cloud-run.sh
