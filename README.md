@@ -112,7 +112,7 @@ Public viewing is not enabled: the current Free plans restrict anonymous permiss
 
 ## Unit 13 CI/CD setup
 
-GitHub Actions verifies commits and pull requests with the Node test suite and a Docker Compose smoke test. On a push to main, Cloud Run deployment depends on both Ubuntu matrix jobs succeeding. The deployment reuses the existing service configuration and checks the public URL afterward.
+GitHub Actions verifies commits and pull requests with the Node test suite and a Docker Compose smoke test. On a push to main, Cloud Run deployment depends on both Ubuntu matrix jobs succeeding. The deployment reuses the existing service configuration. It captures the active traffic split, deploys a tagged candidate with zero production traffic, and checks its database-backed `/healthz` endpoint. After promotion it checks the public endpoint and restores the prior traffic split if promotion or the public check fails.
 
 Configure these GitHub Actions repository variables:
 
@@ -127,3 +127,14 @@ Use a GitHub OIDC provider limited to this repository and the main branch, and g
 Sprint review: The baseline account and match suites pass locally and the existing Cloud Run landing page responds. Verify the first automated main deployment in the Actions run before closing the sprint.
 
 Retrospective: Reusing the Docker checks keeps local and CI verification aligned. Cloud identity should be provisioned early so the deployment job can be verified before feature release.
+
+To restore a known-good revision manually, run:
+
+```sh
+gcloud run services update-traffic fairway-match --project PROJECT_ID \
+  --region us-central1 --to-revisions=KNOWN_GOOD_REVISION=100
+```
+
+The workflow uses `scripts/deploy-cloud-run.sh`. ChatGPT drafted the tagged rollout, rollback handling, and health check. The application keeps health checks free of database details. Traffic rollback routes requests to an earlier revision. Database changes must therefore remain compatible with the previous revision.
+
+Express serves the UI and same-origin JSON API from one Cloud Run service. PostgreSQL holds accounts, sessions, and matches outside the container so redeployments preserve data. Docker Compose starts isolated local dependencies, while Cloud Run uses its existing server-side database secret.
