@@ -113,7 +113,7 @@ Public viewing is not enabled: the current Free plans restrict anonymous permiss
 
 ## Unit 13 CI/CD setup
 
-GitHub Actions verifies commits and pull requests with the Node test suite and a Docker Compose smoke test. On a push to main, Cloud Run deployment depends on both Ubuntu matrix jobs succeeding. The deployment reuses the existing service configuration and checks the public URL afterward.
+GitHub Actions verifies commits and pull requests with the Node test suite and a Docker Compose smoke test. On a push to main, Cloud Run deployment depends on both Ubuntu matrix jobs succeeding. The deployment reuses the existing service configuration. It captures the active traffic split, deploys a tagged candidate with zero production traffic, and checks its database-backed `/healthz` endpoint. After promotion it checks the public endpoint and restores the prior traffic split if promotion or the public check fails.
 
 Configure these GitHub Actions repository variables:
 
@@ -129,6 +129,17 @@ Sprint review: The baseline account and match suites pass locally and the existi
 
 Retrospective: Reusing the Docker checks keeps local and CI verification aligned. Cloud identity should be provisioned early so the deployment job can be verified before feature release.
 
+To restore a known-good revision manually, run:
+
+```sh
+gcloud run services update-traffic fairway-match --project PROJECT_ID \
+  --region us-central1 --to-revisions=KNOWN_GOOD_REVISION=100
+```
+
+The workflow uses `scripts/deploy-cloud-run.sh`. ChatGPT drafted the tagged rollout, rollback handling, and health check. The application keeps health checks free of database details. Traffic rollback routes requests to an earlier revision. Database changes must therefore remain compatible with the previous revision.
+
+Express serves the UI and same-origin JSON API from one Cloud Run service. PostgreSQL holds accounts, sessions, and matches outside the container so redeployments preserve data. Docker Compose starts isolated local dependencies, while Cloud Run uses its existing server-side database secret.
+
 ## Unit 14 golfer discovery
 
 Sign in and open **My golfer profile**. Enter your city, skill level, and optional availability, then save. Select **Show my profile to signed-in golfers** to appear in discovery. Clear the box and save to hide your profile again. Use **Find golfers** to search by city or skill. Results show up to 50 opt-in profiles and expose only display name, city, skill level and availability.
@@ -136,3 +147,5 @@ Sign in and open **My golfer profile**. Enter your city, skill level, and option
 The server creates the profile table on startup for both existing and new deployments. Existing users can fill in their profiles without registering again. The round smoke test verifies legacy accounts, opt-in visibility, persistence, filtering, and the original create/join flow.
 
 ChatGPT assisted with implementation and review of the profile schema, validation, search and regression coverage. The integrated smoke test checks that discovery requires sign-in and that the requesting golfer can control profile visibility.
+
+Use the upcoming-matches filter to switch between all visible matches, rounds with open seats, and rounds you have joined. The filter applies to the most recent match list and keeps the current selection after refresh.

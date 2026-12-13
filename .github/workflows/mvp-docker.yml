@@ -22,10 +22,11 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm test
+      - run: bash -n scripts/deploy-cloud-run.sh
       - run: docker compose up --build -d
       - name: Wait for the container and verify the round flow
         run: |
-          curl --fail --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:8080/
+          curl --fail --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:8080/healthz
           FAIRWAY_TEST_URL=http://127.0.0.1:8080 node --test test/matches.test.mjs
       - if: failure()
         run: docker compose logs
@@ -63,8 +64,4 @@ jobs:
       - name: Deploy tested commit and verify public service
         env:
           PROJECT: ${{ vars.GCP_PROJECT_ID }}
-        run: |
-          url="$(gcloud run deploy fairway-match --source . --project "$PROJECT" \
-            --region us-central1 --quiet --format='value(status.url)')"
-          test -n "$url"
-          curl --fail --silent --show-error --retry 5 --retry-all-errors "$url/" | grep -i 'Fairway Match'
+        run: bash scripts/deploy-cloud-run.sh

@@ -61,6 +61,13 @@
       </form>
       <section aria-labelledby="matches-heading">
         <h2 id="matches-heading">Upcoming matches</h2>
+        <label>Filter upcoming matches
+          <select id="match-filter">
+            <option value="all">All upcoming matches</option>
+            <option value="open">Open seats</option>
+            <option value="joined">My rounds</option>
+          </select>
+        </label>
         <button id="refresh-matches" type="button">Refresh matches</button>
         <ul id="match-list"></ul>
       </section>

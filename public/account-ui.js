@@ -2,6 +2,9 @@ const forms = document.querySelector('#forms');
 const accountPanel = document.querySelector('#account');
 const status = document.querySelector('#status');
 const matchList = document.querySelector('#match-list');
+const matchFilter = document.querySelector('#match-filter');
+let upcomingMatches = [];
+let matchRequest = 0;
 const formatNames = { casual: 'Casual round', stroke: 'Stroke play', match: 'Match play' };
 const signInForm = document.querySelector('#sign-in');
 
@@ -9,6 +12,9 @@ function showAccount(account) {
   forms.hidden = Boolean(account);
   accountPanel.hidden = !account;
   if (!account) {
+    matchRequest += 1;
+    upcomingMatches = [];
+    matchFilter.value = 'all';
     matchList.replaceChildren();
     profileForm.reset();
     searchForm.reset();
@@ -31,47 +37,60 @@ async function request(path, data) {
   return result;
 }
 
+function renderMatches() {
+  const matches = upcomingMatches.filter((match) => {
+    if (matchFilter.value === 'joined') return match.joined;
+    if (matchFilter.value === 'open') return match.playerCount < match.capacity && !match.joined;
+    return true;
+  });
+  matchList.replaceChildren();
+  if (matches.length === 0) {
+    const empty = document.createElement('li');
+    empty.textContent = 'No upcoming matches match this filter.';
+    matchList.append(empty);
+  }
+  for (const match of matches) {
+    const item = document.createElement('li');
+    const details = document.createElement('p');
+    const teeTime = new Date(match.teeTime).toLocaleString();
+    details.textContent = `${match.course} · ${teeTime} · ${formatNames[match.format]} · ${match.playerCount}/${match.capacity} players`;
+    item.append(details);
+    if (match.joined) {
+      item.append('Joined');
+    } else {
+      const join = document.createElement('button');
+      join.type = 'button';
+      join.textContent = 'Join match';
+      join.addEventListener('click', async () => {
+        join.disabled = true;
+        try {
+          await request(`/api/matches/${match.id}/join`, {});
+          status.textContent = 'Match joined.';
+        } catch (error) {
+          status.textContent = error.message;
+        }
+        await refreshMatches();
+        join.disabled = false;
+      });
+      item.append(join);
+    }
+    matchList.append(item);
+  }
+}
+
 async function refreshMatches() {
+  const requestId = ++matchRequest;
   try {
     const { matches } = await request('/api/matches');
-    matchList.replaceChildren();
-    if (matches.length === 0) {
-      const empty = document.createElement('li');
-      empty.textContent = 'No upcoming matches available.';
-      matchList.append(empty);
-    }
-    for (const match of matches) {
-      const item = document.createElement('li');
-      const details = document.createElement('p');
-      const teeTime = new Date(match.teeTime).toLocaleString();
-      details.textContent = `${match.course} · ${teeTime} · ${formatNames[match.format]} · ${match.playerCount}/${match.capacity} players`;
-      item.append(details);
-      if (match.joined) {
-        item.append('Joined');
-      } else {
-        const join = document.createElement('button');
-        join.type = 'button';
-        join.textContent = 'Join match';
-        join.addEventListener('click', async () => {
-          join.disabled = true;
-          try {
-            await request(`/api/matches/${match.id}/join`, {});
-            status.textContent = 'Match joined.';
-          } catch (error) {
-            status.textContent = error.message;
-          }
-          await refreshMatches();
-          join.disabled = false;
-        });
-        item.append(join);
-      }
-      matchList.append(item);
-    }
+    if (requestId !== matchRequest) return;
+    upcomingMatches = matches;
+    renderMatches();
   } catch (error) {
     status.textContent = error.message;
   }
 }
 
+matchFilter.addEventListener('change', renderMatches);
 document.querySelector('#refresh-matches').addEventListener('click', refreshMatches);
 
 function handleForm(selector, submit) {
