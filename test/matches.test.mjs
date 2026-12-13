@@ -19,6 +19,10 @@ test('golfers can create, find, and join a match subject to capacity', async (t)
     base = `http://127.0.0.1:${server.address().port}`;
   }
 
+  const health = await fetch(base + '/api/health');
+  assert.equal(health.status, 200);
+  assert.deepEqual(await health.json(), { status: 'ok' });
+
   function post(path, data, cookie = '') {
     return fetch(base + path, {
       method: 'POST', headers: { 'Content-Type': 'application/json', cookie },

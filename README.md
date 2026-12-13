@@ -112,7 +112,7 @@ Public viewing is not enabled: the current Free plans restrict anonymous permiss
 
 ## Unit 13 CI/CD setup
 
-GitHub Actions verifies commits and pull requests with the Node test suite and a Docker Compose smoke test. On a push to main, Cloud Run deployment depends on both Ubuntu matrix jobs succeeding. The deployment reuses the existing service configuration. It captures the active traffic split, deploys a tagged candidate with zero production traffic, and checks its database-backed `/healthz` endpoint. After promotion it checks the public endpoint and restores the prior traffic split if promotion or the public check fails.
+GitHub Actions verifies commits and pull requests with the Node test suite and a Docker Compose smoke test. On a push to main, Cloud Run deployment depends on both Ubuntu matrix jobs succeeding. The deployment reuses the existing service configuration. It captures the active traffic split, deploys a tagged candidate with zero production traffic, and checks its database-backed `/api/health` endpoint. After promotion it checks the public endpoint and restores the prior traffic split if promotion or the public check fails.
 
 Configure these GitHub Actions repository variables:
 

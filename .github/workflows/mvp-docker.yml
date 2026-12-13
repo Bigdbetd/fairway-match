@@ -26,7 +26,7 @@ jobs:
       - run: docker compose up --build -d
       - name: Wait for the container and verify the round flow
         run: |
-          curl --fail --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:8080/healthz
+          curl --fail --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:8080/api/health
           FAIRWAY_TEST_URL=http://127.0.0.1:8080 node --test test/matches.test.mjs
       - if: failure()
         run: docker compose logs

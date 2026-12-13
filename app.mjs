@@ -23,7 +23,7 @@ export function createApp(db, { secureCookies = true } = {}) {
     });
     next();
   });
-  app.get('/healthz', async (_req, res) => {
+  app.get('/api/health', async (_req, res) => {
     res.set('Cache-Control', 'no-store');
     try {
       await db.query('SELECT 1');

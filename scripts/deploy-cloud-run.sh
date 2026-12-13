@@ -13,7 +13,7 @@ describe() {
 
 verify() {
   curl --fail --silent --show-error --max-time 15 --retry 5 \
-    --retry-all-errors --retry-delay 2 "$1/healthz" |
+    --retry-all-errors --retry-delay 2 "$1/api/health" |
     jq -e '.status == "ok"' > /dev/null
 }
 
