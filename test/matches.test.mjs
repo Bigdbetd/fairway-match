@@ -51,8 +51,9 @@ test('golfers can create, find, and join a match subject to capacity', async (t)
   assert.deepEqual(await (await get('/api/profile', host)).json(), { profile: null });
   assert.equal((await post('/api/profile', { ...profile, skill: 'invalid' }, host)).status, 400);
   assert.equal((await post('/api/profile', { ...profile, accountId: -1 }, host)).status, 200);
+  const { account: hostAccount } = await (await get('/api/session', host)).json();
   assert.deepEqual(await (await get(search, guest)).json(), {
-    golfers: [{ displayName: 'host', city: 'Hattiesburg', skill: 'intermediate', availability: 'Saturday mornings' }]
+    golfers: [{ id: hostAccount.id, displayName: 'host', city: 'Hattiesburg', skill: 'intermediate', availability: 'Saturday mornings' }]
   });
   assert.deepEqual(await (await get(search, host)).json(), { golfers: [] });
   assert.deepEqual(await (await get('/api/profile', host)).json(), { profile: { ...profile, city: 'Hattiesburg' } });

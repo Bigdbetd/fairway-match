@@ -14,3 +14,19 @@ input, select { min-width: 0; }
 select { font: inherit; color: inherit; padding: .5rem .7rem; border: 1px solid #799183; border-radius: .35rem; }
 label:has(input[type="checkbox"]) { display: flex; align-items: start; gap: .5rem; }
 #profile-status:empty, #search-status:empty, #golfer-results:empty { display: none; }
+
+#duo-section { border: 1px solid #b7c8bc; border-radius: .75rem; padding: 1rem; min-width: 0; }
+#duo-section h2 { margin-top: 0; }
+#duo-invite, #duo-search { margin-top: 1rem; }
+#duo-section h3 { margin-top: 0; }
+.duo-list, #golfer-results { padding: 0; list-style: none; }
+.duo-list li, #golfer-results li { border-bottom: 1px solid #d8e4db; padding: .75rem 0; overflow-wrap: anywhere; }
+.duo-list li p, #golfer-results li p { margin: 0 0 .5rem; }
+#duo-section button + button { margin-left: .5rem; }
+#duo-status:empty, #duo-search-status:empty, .duo-list:empty { display: none; }
+@media (max-width: 480px) {
+  main { margin: 1rem auto; }
+  #account, form { padding: .75rem; }
+  #duo-section { padding: .75rem; }
+  button { min-height: 44px; }
+}

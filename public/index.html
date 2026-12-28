@@ -45,6 +45,26 @@
         <p id="search-status" role="status"></p>
         <ul id="golfer-results"></ul>
       </form>
+      <section id="duo-section" aria-labelledby="duo-heading">
+        <h2 id="duo-heading">My duos</h2>
+        <p>Team up with a golfer. Both players must opt into discovery for the duo to appear in search.</p>
+        <form id="duo-invite" hidden>
+          <h3>Invite <span id="duo-partner"></span> to a duo</h3>
+          <label>Team name <input name="name" minlength="2" maxlength="60" required></label>
+          <button type="submit">Send invitation</button>
+          <button type="button" id="cancel-duo-invite">Cancel</button>
+        </form>
+        <p id="duo-status" role="status" aria-live="polite"></p>
+        <button id="refresh-duos" type="button">Refresh duos</button>
+        <ul id="my-duos" class="duo-list"></ul>
+        <form id="duo-search">
+          <h3>Discover duos</h3>
+          <label>City <input name="city" maxlength="80" placeholder="Search either player's city"></label>
+          <button>Find duos</button>
+          <p id="duo-search-status" role="status" aria-live="polite"></p>
+          <ul id="duo-results" class="duo-list"></ul>
+        </form>
+      </section>
       <form id="create-match">
         <h2>Create a match</h2>
         <label>Golf course <input name="course" minlength="2" maxlength="100" required></label>

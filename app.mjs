@@ -5,6 +5,7 @@ import { getAccount, registerAccount, sessionLifetimeMs, signIn, signOut } from 
 import { createMatch, joinMatch, listMatches } from './matches.mjs';
 
 import { findGolfers, getProfile, saveProfile } from './profiles.mjs';
+import { changeDuo, findDuos, inviteDuo, listMyDuos } from './duos.mjs';
 
 const cookieName = 'fairway_session';
 
@@ -75,7 +76,7 @@ export function createApp(db, { secureCookies = true } = {}) {
     res.sendStatus(204);
   });
 
-  app.use(['/api/matches', '/api/profile', '/api/golfers'], async (req, res, next) => {
+  app.use(['/api/matches', '/api/profile', '/api/golfers', '/api/duos'], async (req, res, next) => {
     const account = await getAccount(db, readToken(req));
     if (!account) return res.status(401).json({ error: 'Sign in to continue' });
     res.locals.account = account;
@@ -96,6 +97,43 @@ export function createApp(db, { secureCookies = true } = {}) {
     const golfers = await findGolfers(db, res.locals.account.id, req.query);
     if (!golfers) return res.status(400).json({ error: 'Invalid golfer search filters' });
     res.json({ golfers });
+  });
+
+  app.get('/api/duos', async (_req, res) => {
+    res.json({ duos: await listMyDuos(db, res.locals.account.id) });
+  });
+
+  app.get('/api/duos/discover', async (req, res) => {
+    try {
+      res.json({ duos: await findDuos(db, res.locals.account.id, req.query) });
+    } catch (error) {
+      if (error instanceof TypeError) return res.status(400).json({ error: error.message });
+      throw error;
+    }
+  });
+
+  app.post('/api/duos/invite', async (req, res) => {
+    let duo;
+    try {
+      duo = await inviteDuo(db, res.locals.account.id, req.body);
+    } catch (error) {
+      if (error instanceof TypeError) return res.status(400).json({ error: error.message });
+      throw error;
+    }
+    if (!duo) return res.status(409).json({ error: 'Invitation unavailable or a duo already exists' });
+    res.status(201).json({ duo });
+  });
+
+  app.post('/api/duos/:id/action', async (req, res) => {
+    let duo;
+    try {
+      duo = await changeDuo(db, res.locals.account.id, Number(req.params.id), req.body?.action);
+    } catch (error) {
+      if (error instanceof TypeError) return res.status(400).json({ error: error.message });
+      throw error;
+    }
+    if (!duo) return res.status(409).json({ error: 'Duo unavailable for that action' });
+    res.json({ duo });
   });
 
   app.post('/api/matches', async (req, res) => {

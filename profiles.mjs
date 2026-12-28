@@ -44,7 +44,7 @@ export async function findGolfers(db, accountId, filters) {
   if (typeof city !== 'string' || city.length > 80 || city.includes('\0') ||
       (skill !== '' && !skillLevels.includes(skill))) return;
   const result = await db.query(`
-    SELECT a.display_name AS "displayName", p.city, p.skill, p.availability
+    SELECT a.id, a.display_name AS "displayName", p.city, p.skill, p.availability
     FROM golfer_profiles p JOIN accounts a ON a.id = p.account_id
     WHERE p.discoverable AND p.account_id <> $1
       AND ($2 = '' OR strpos(lower(p.city), lower($2)) > 0)

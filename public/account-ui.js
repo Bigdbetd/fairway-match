@@ -1,3 +1,5 @@
+import { setupDuos } from './duo-ui.js';
+
 const forms = document.querySelector('#forms');
 const accountPanel = document.querySelector('#account');
 const status = document.querySelector('#status');
@@ -11,6 +13,7 @@ const signInForm = document.querySelector('#sign-in');
 function showAccount(account) {
   forms.hidden = Boolean(account);
   accountPanel.hidden = !account;
+  duoUI.reset(Boolean(account));
   if (!account) {
     matchRequest += 1;
     upcomingMatches = [];
@@ -36,6 +39,8 @@ async function request(path, data) {
   if (!response.ok) throw new Error(result.error ?? 'Request failed');
   return result;
 }
+
+const duoUI = setupDuos(request);
 
 function renderMatches() {
   const matches = upcomingMatches.filter((match) => {
@@ -170,7 +175,13 @@ searchForm.addEventListener('submit', async (event) => {
     searchStatus.textContent = golfers.length ? '' : 'No golfers match these filters.';
     for (const golfer of golfers) {
       const item = document.createElement('li');
-      item.textContent = [golfer.displayName, golfer.city, golfer.skill, golfer.availability].filter(Boolean).join(' · ');
+      const details = document.createElement('p');
+      details.textContent = [golfer.displayName, golfer.city, golfer.skill, golfer.availability].filter(Boolean).join(' · ');
+      const invite = document.createElement('button');
+      invite.type = 'button';
+      invite.textContent = 'Invite to duo';
+      invite.addEventListener('click', () => duoUI.choosePartner(golfer));
+      item.append(details, invite);
       golferResults.append(item);
     }
   } catch (error) {
@@ -190,7 +201,7 @@ handleForm('#register', async (fields) => {
 handleForm('#sign-in', async (fields) => {
   const { account } = await request('/api/sessions', fields);
   showAccount(account);
-  await Promise.all([loadProfile(), refreshMatches()]);
+  await Promise.all([loadProfile(), refreshMatches(), duoUI.refreshMyDuos()]);
 });
 
 handleForm('#create-match', async (fields) => {
@@ -217,7 +228,7 @@ const session = await fetch('/api/session').catch(() => null);
 if (session?.ok) {
   const { account } = await session.json();
   showAccount(account);
-  await Promise.all([loadProfile(), refreshMatches()]);
+  await Promise.all([loadProfile(), refreshMatches(), duoUI.refreshMyDuos()]);
 } else {
   showAccount();
   if (session?.status !== 401) status.textContent = 'Account service is temporarily unavailable.';

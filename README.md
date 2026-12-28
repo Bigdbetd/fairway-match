@@ -149,3 +149,17 @@ The server creates the profile table on startup for both existing and new deploy
 ChatGPT assisted with implementation and review of the profile schema, validation, search and regression coverage. The integrated smoke test checks that discovery requires sign-in and that the requesting golfer can control profile visibility.
 
 Use the upcoming-matches filter to switch between all visible matches, rounds with open seats, and rounds you have joined. The filter applies to the most recent match list and keeps the current selection after refresh.
+
+
+## Competitive matchmaking development — duo invitations
+
+This is the first non-cash matchmaking slice, exposed in the existing mobile-responsive web interface. Native clients, match challenges, messaging, and scoring remain future work. No deposits, wagers or payouts are implemented.
+
+1. Sign in as two golfers, and enable discovery with a city and skill on both profiles.
+2. Find the other golfer by city or skill and choose **Invite to duo**. Enter a team name and send the invitation.
+3. The recipient signs in and refreshes **My duos**; accept or decline the invitation. The sender may withdraw a pending invitation. Either active member may end their duo.
+4. A third signed-in golfer can find the active duo by city only if both players have opted into discovery. Either member can opt out and remove the team from discovery.
+
+The API derives the requesting player from the session. Golfer discovery results now include the opt-in account ID for invitations. Database uniqueness prevents duplicate or reciprocal pending/active invitations for the same pair. The sender cannot accept their own invitation, and nonmembers cannot change a duo. Multiple distinct teams per golfer are allowed. This initial interface does not include live updates, notification delivery, blocking or invite rate limits; these are required before public release.
+
+`npm test` covers the previous workflows and the new duo API, including four players creating two teams, authorization, concurrent duplicate invitations, search visibility, and privacy opt-out. The Docker workflow additionally runs the round and duo suites against actual PostgreSQL.
