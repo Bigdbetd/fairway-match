@@ -1,4 +1,5 @@
 // Participant-only, non-cash 2v2 scheduling.
+import { initializeResults, eligibleResult, resultProjection } from './results.mjs';
 const maxId = 2147483647;
 const isId = (value) => Number.isInteger(value) && value > 0 && value <= maxId;
 export const challengeFormats = ['scramble', 'best-ball', 'match-play', 'stroke-play'];
@@ -37,6 +38,7 @@ export async function initializeChallenges(db) {
   await db.query('CREATE INDEX IF NOT EXISTS duo_challenges_challenger ON duo_challenges (challenger_duo_id)');
   await db.query('CREATE INDEX IF NOT EXISTS duo_challenges_opponent ON duo_challenges (opponent_duo_id)');
   await db.query('CREATE INDEX IF NOT EXISTS duo_challenges_participants ON duo_challenges USING GIN (participants)');
+  await initializeResults(db);
 }
 
 const fields = 'id, status, cardinality(confirmed_by) AS "confirmationCount"';
@@ -97,10 +99,14 @@ export async function listMyChallenges(db, accountId) {
       WHEN c.status = 'pending' AND c.tee_time <= CURRENT_TIMESTAMP THEN 'expired'
       ELSE c.status END AS status,
       c.participants, c.confirmed_by AS "confirmedBy",
+      COALESCE((${eligibleResult}), FALSE) AS "canSubmitResult",
+      ${resultProjection} AS result,
       ARRAY[p1.display_name, p2.display_name, p3.display_name, p4.display_name] AS names
     FROM duo_challenges c
     JOIN golf_duos a ON a.id = c.challenger_duo_id
     JOIN golf_duos b ON b.id = c.opponent_duo_id
+    LEFT JOIN challenge_results r ON r.challenge_id = c.id
+    LEFT JOIN accounts submitter ON submitter.id = r.submitted_by
     JOIN accounts p1 ON p1.id = a.inviter_id
     JOIN accounts p2 ON p2.id = a.invitee_id
     JOIN accounts p3 ON p3.id = b.inviter_id

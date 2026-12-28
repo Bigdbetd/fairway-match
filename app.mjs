@@ -7,6 +7,7 @@ import { createMatch, joinMatch, listMatches } from './matches.mjs';
 import { findGolfers, getProfile, saveProfile } from './profiles.mjs';
 import { changeDuo, findDuos, inviteDuo, listMyDuos } from './duos.mjs';
 import { actOnChallenge, listMyChallenges, proposeChallenge } from './challenges.mjs';
+import { submitResult, actOnResult, getMyRecords, getLeaderboards } from './results.mjs';
 import { createTournament, discoverTournaments, listMyTournaments, actOnTournament } from './tournaments.mjs';
 import { listChatMessages, reportChatMessage, sendChatMessage } from './chat.mjs';
 
@@ -79,7 +80,7 @@ export function createApp(db, { secureCookies = true } = {}) {
     res.sendStatus(204);
   });
 
-  app.use(['/api/matches', '/api/profile', '/api/golfers', '/api/duos', '/api/challenges', '/api/tournaments'], async (req, res, next) => {
+  app.use(['/api/matches', '/api/profile', '/api/golfers', '/api/duos', '/api/challenges', '/api/tournaments', '/api/records', '/api/leaderboards'], async (req, res, next) => {
     const account = await getAccount(db, readToken(req));
     if (!account) return res.status(401).json({ error: 'Sign in to continue' });
     res.locals.account = account;
@@ -165,6 +166,41 @@ export function createApp(db, { secureCookies = true } = {}) {
     }
     if (!challenge) return res.status(409).json({ error: 'Challenge unavailable for that action' });
     res.json({ challenge });
+  });
+
+  app.post('/api/challenges/:id/result', async (req, res) => {
+    try {
+      const result = await submitResult(db, res.locals.account.id, Number(req.params.id), req.body);
+      if (!result) return res.status(409).json({ error: 'Result unavailable or changed. Refresh the challenge and try again.' });
+      res.status(201).json({ result });
+    } catch (error) {
+      if (error instanceof TypeError) return res.status(400).json({ error: error.message });
+      throw error;
+    }
+  });
+
+  app.post('/api/challenges/:id/result/action', async (req, res) => {
+    try {
+      const result = await actOnResult(db, res.locals.account.id, Number(req.params.id), req.body);
+      if (!result) return res.status(409).json({ error: 'Result unavailable or changed. Refresh the challenge.' });
+      res.json({ result });
+    } catch (error) {
+      if (error instanceof TypeError) return res.status(400).json({ error: error.message });
+      throw error;
+    }
+  });
+
+  app.get('/api/records', async (_req, res) => {
+    res.json(await getMyRecords(db, res.locals.account.id));
+  });
+
+  app.get('/api/leaderboards', async (req, res) => {
+    try {
+      res.json(await getLeaderboards(db, req.query));
+    } catch (error) {
+      if (error instanceof TypeError) return res.status(400).json({ error: error.message });
+      throw error;
+    }
   });
 
   app.get('/api/tournaments', async (_req, res) => {

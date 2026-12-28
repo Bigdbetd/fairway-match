@@ -77,3 +77,25 @@ label:has(input[type="checkbox"]) { display: flex; align-items: start; gap: .5re
 .tournament-list button { margin: .5rem .35rem 0 0; }
 #tournament-status:empty, #tournament-search-status:empty, .tournament-list:empty { display: none; }
 @media (max-width: 480px) { #tournament-section { padding: .75rem; } }
+
+.result-panel { margin-top: 1rem; border-top: 1px solid #d8e4db; padding-top: .85rem; }
+.result-panel h4 { margin: 0 0 .5rem; }
+.result-form { margin: .75rem 0; padding: .75rem; }
+.result-scores { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; }
+.result-scores > div { background: #f1f5ef; border-radius: .5rem; padding: .65rem; overflow-wrap: anywhere; }
+.result-scores strong { display:block; font-size: 1.7rem; font-variant-numeric: tabular-nums; }
+#ranking-section { border: 1px solid #b7c8bc; border-radius: .75rem; padding: 1rem; min-width: 0; }
+#ranking-section h2, #rank-filter h3 { margin-top: 0; }
+.record-metrics { display: grid; grid-template-columns: repeat(auto-fit,minmax(4rem,1fr)); gap: .5rem; }
+.record-metrics > div { background: #edf5ec; border-radius: .5rem; padding: .5rem; }
+.record-metrics strong, .record-points strong { display:block; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.record-metrics span,.record-points span { color:#53675a; font-size:.8rem; }
+.record-list { list-style:none; padding:0; }
+.record-row { display: flex; align-items: center; gap: .75rem; padding:.75rem 0; border-bottom:1px solid #d8e4db; min-width:0; }
+.record-row > div:nth-last-child(2) { flex:1; min-width:0; overflow-wrap:anywhere; }
+.record-row p { margin: .15rem 0; }
+.record-location { color:#53675a; font-size:.8rem; }
+.record-rank { color:#174e36; font-variant-numeric:tabular-nums; }
+.record-points { text-align:right; flex-shrink:0; }
+#rank-status:empty { display:none; }
+@media (max-width:480px) { #ranking-section { padding:.75rem; } }

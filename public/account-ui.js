@@ -1,3 +1,4 @@
+import { setupRankings } from './ranking-ui.js';
 import { setupTournaments } from './tournament-ui.js';
 import { setupDuos } from './duo-ui.js';
 
@@ -14,6 +15,7 @@ const signInForm = document.querySelector('#sign-in');
 function showAccount(account) {
   forms.hidden = Boolean(account);
   accountPanel.hidden = !account;
+  rankingUI.reset(Boolean(account));
   duoUI.reset(Boolean(account));
   tournamentUI.reset(Boolean(account));
   if (!account) {
@@ -42,7 +44,8 @@ async function request(path, data) {
   return result;
 }
 
-const duoUI = setupDuos(request);
+const rankingUI = setupRankings(request);
+const duoUI = setupDuos(request, rankingUI.refresh);
 const tournamentUI = setupTournaments(request, duoUI.openChat, duoUI.refreshChat);
 
 function renderMatches() {
@@ -157,6 +160,7 @@ profileForm.addEventListener('submit', async (event) => {
     if (!accountPanel.hidden) {
       fillProfile(profile);
       profileStatus.textContent = 'Profile saved.';
+      await rankingUI.refresh();
     }
   } catch (error) {
     profileStatus.textContent = error.message;
@@ -204,7 +208,7 @@ handleForm('#register', async (fields) => {
 handleForm('#sign-in', async (fields) => {
   const { account } = await request('/api/sessions', fields);
   showAccount(account);
-  await Promise.all([loadProfile(), refreshMatches(), duoUI.refreshMyDuos(), duoUI.refreshChallenges(), tournamentUI.refresh()]);
+  await Promise.all([loadProfile(), refreshMatches(), duoUI.refreshMyDuos(), duoUI.refreshChallenges(), tournamentUI.refresh(), rankingUI.refresh()]);
 });
 
 handleForm('#create-match', async (fields) => {
@@ -231,7 +235,7 @@ const session = await fetch('/api/session').catch(() => null);
 if (session?.ok) {
   const { account } = await session.json();
   showAccount(account);
-  await Promise.all([loadProfile(), refreshMatches(), duoUI.refreshMyDuos(), duoUI.refreshChallenges(), tournamentUI.refresh()]);
+  await Promise.all([loadProfile(), refreshMatches(), duoUI.refreshMyDuos(), duoUI.refreshChallenges(), tournamentUI.refresh(), rankingUI.refresh()]);
 } else {
   showAccount();
   if (session?.status !== 401) status.textContent = 'Account service is temporarily unavailable.';

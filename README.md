@@ -153,7 +153,7 @@ Use the upcoming-matches filter to switch between all visible matches, rounds wi
 
 ## Competitive matchmaking development — duo invitations
 
-This is the first non-cash matchmaking slice, exposed in the existing mobile-responsive web interface. Native clients, general direct messaging, and scoring remain future work. The non-cash challenge and private team/match chat workflows are described below. No deposits, wagers or payouts are implemented.
+This is the first non-cash matchmaking slice, exposed in the existing mobile-responsive web interface. Native clients, general direct messaging and production readiness remain future work. The non-cash challenge and private team/match chat workflows are described below. No deposits, wagers or payouts are implemented.
 
 1. Sign in as two golfers, and enable discovery with a city and skill on both profiles.
 2. Find the other golfer by city or skill and choose **Invite to duo**. Enter a team name and send the invitation.
@@ -174,7 +174,7 @@ Two active duos, each with two distinct golfers who opted into discovery, can no
 4. Only after all four confirmations does the challenge display as scheduled. This coordinates the proposed game; it does not book or reserve a tee time at the course.
 5. A participant may decline an unconfirmed proposal or cancel a future challenge. Pending requests expire after the proposed tee time. Ending a duo before the tee time invalidates affected open challenges.
 
-Challenge records are visible only to the four participants. The API atomically validates membership, state, and confirmations; reciprocal proposals for the exact same teams and tee time cannot both remain open. Amounts, stakes, or wallet fields are not accepted. This slice does not prevent unrelated overlapping tee times or reserve a course, and does not yet implement rescheduling, push notifications, scores, or money. Private match chats are described below.
+Challenge records are visible only to the four participants. The API atomically validates membership, state, and confirmations; reciprocal proposals for the exact same teams and tee time cannot both remain open. Amounts, stakes, or wallet fields are not accepted. This slice does not prevent unrelated overlapping tee times or reserve a course, and does not yet implement rescheduling, push notifications or money. Private match chats are described below.
 
 The challenge API test suite exercises four-person confirmation, concurrent confirmations, authorization, cross-team overlap, duplicate proposals, opt-in visibility, expiry, ending a duo, and cancellation. The Docker smoke gate also runs this suite against PostgreSQL.
 
@@ -210,3 +210,25 @@ API (session required):
 | POST | /api/tournaments/:id/chat/:messageId/report | Report a message |
 
 The tournament integration suite covers search, validation, applicant privacy, unauthorized actions, concurrent approvals and duplicates, capacity, withdrawal, leaving and access revocation, reporting, cancellation and expiry. Docker CI also exercises this suite against PostgreSQL. Future work: listing abuse reports and moderation, listing/edit/spam limits, richer filters with real location data, event verification, larger rosters, pagination, notifications and native iOS/Android clients.
+
+## Competitive results, records and leaderboards (non-cash)
+
+- Once an unanimously scheduled 2v2 challenge reaches its tee time, any of its four participants can submit a 9- or 18-hole result. A match that was cancelled, was never confirmed by all four golfers, or whose duo ended before tee time is ineligible.
+- Scramble, best ball and stroke play use **gross team stroke totals** (lower wins); match play uses **holes won** (higher wins). Ties are allowed. The configured format determines the scoring rule on the server. This is not hole-by-hole scoring, net handicaps or an official scorecard.
+- The submitting player approves the score. The three other participants, including both members of the opposing team, must independently approve the **same revision**. Before the final approval, any participant can dispute the result for a fixed reason; no points are awarded, and a corrected submission starts a new revision with fresh approvals.
+- Conditional row updates guard against duplicate submissions, stale approvals and concurrent actions. Each successful submission, confirmation and dispute writes a private server-side audit event with the score and approval snapshot in the same database statement. Verified results are immutable in this preview.
+- Player and team records are derived only from verified results: games played, wins, losses, ties, and points (3 per win, 1 per tie, 0 per loss). Both golfers on a team receive its outcome. Ended duos keep their private records; scores for a round started before a duo ended can still be verified.
+- Nationwide leaderboards rank by total points, then wins; equal values share the same rank. Players must have discoverable profiles; active ranked duos require both members to be discoverable. City/state text filters use the current profile city (either player's city for a duo). Personal records remain accessible to their owners even if they opt out of discovery. Each leaderboard displays up to 50 verified-result entries. No official rating, handicap, GPS radius search, prizes or wagers.
+- **Trust limitation:** This is participant-confirmed, not independently verified proof that a round happened. There is no anti-collusion system, course validation, admin score correction, external scorecard integration, season-based ranking, or moderator dispute resolution yet. Public launch needs moderation and abuse review before competitive records are relied upon.
+
+API (session required):
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | /api/challenges/:id/result | Submit holes, challengerScore, opponentScore and expectedRevision (0 for the first score) |
+| POST | /api/challenges/:id/result/action | confirm or dispute the current revision; dispute requires a reason |
+| GET | /api/challenges | Participant-only score and verification status |
+| GET | /api/records | My aggregate player and duo records |
+| GET | /api/leaderboards?city= | Signed-in view of discoverable player and active duo rankings |
+
+The result integration suite covers eligibility, gross/match-play score validation, outsider access denial, duplicate and competing submissions, stale revisions, dispute and correction, concurrent confirmations, immutable final scores, exact records, tie rankings, opt-out privacy, ended teams and audit history. The Docker PostgreSQL workflow also runs the result suite.

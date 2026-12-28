@@ -2,9 +2,9 @@ import { setupChallenges } from './challenge-ui.js';
 import { setupChat } from './chat-ui.js';
 
 // Built-in web preview for the first competitive matchmaking workflow.
-export function setupDuos(request) {
+export function setupDuos(request, refreshRankings) {
   const chatUI = setupChat(request);
-  const challengeUI = setupChallenges(request, chatUI.open);
+  const challengeUI = setupChallenges(request, chatUI.open, refreshRankings);
   const inviteForm = document.querySelector('#duo-invite');
   const selectedPartner = document.querySelector('#duo-partner');
   const myList = document.querySelector('#my-duos');
@@ -61,7 +61,7 @@ export function setupDuos(request) {
         await request(`/api/duos/${duo.id}/action`, { action });
         if (generation !== epoch) return;
         duoStatus.textContent = 'Duo updated.';
-        await Promise.all([refreshMyDuos(), challengeUI.refresh(), chatUI.refresh()]);
+        await Promise.all([refreshMyDuos(), challengeUI.refresh(), chatUI.refresh(), refreshRankings()]);
       } catch (error) {
         if (generation === epoch) duoStatus.textContent = error.message;
       } finally {

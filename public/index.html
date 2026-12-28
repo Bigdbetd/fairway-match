@@ -26,7 +26,7 @@
           </select>
         </label>
         <label>Availability <input name="availability" maxlength="120" placeholder="Saturday mornings"></label>
-        <label><input name="discoverable" type="checkbox"> Show my profile to signed-in golfers</label>
+        <label><input name="discoverable" type="checkbox"> Show my profile to signed-in golfers (including leaderboards)</label>
         <button>Save profile</button>
         <p id="profile-status" role="status"></p>
       </form>
@@ -90,6 +90,25 @@
         <p id="challenge-status" role="status" aria-live="polite"></p>
         <button id="refresh-challenges" type="button">Refresh challenges</button>
         <ul id="challenge-list" class="challenge-list"></ul>
+      </section>
+      <section id="ranking-section" aria-labelledby="ranking-heading">
+        <h2 id="ranking-heading">Competitive records</h2>
+        <p>Only 2v2 scores confirmed by all four players count. Win = 3 points, tie = 1 point, loss = 0. Rankings sort by points, then wins. This is not a handicap rating.</p>
+        <h3>My player record</h3>
+        <div id="rank-personal" class="record-metrics"></div>
+        <h3>My team records</h3>
+        <ul id="rank-my-teams" class="record-list"></ul>
+        <form id="rank-filter">
+          <h3>Leaderboards</h3>
+          <label>City or state (blank = nationwide) <input name="city" maxlength="80" placeholder="Foley, AL"></label>
+          <button type="submit">Refresh rankings</button>
+          <p id="rank-status" role="status" aria-live="polite"></p>
+        </form>
+        <h3>Players</h3>
+        <ul id="rank-players" class="record-list"></ul>
+        <h3>Active duos</h3>
+        <ul id="rank-teams" class="record-list"></ul>
+        <p>Only discoverable golfers and active duos with two discoverable players appear on leaderboards.</p>
       </section>
       <section id="tournament-section" aria-labelledby="tournament-heading">
         <h2 id="tournament-heading">Tournament partner finder</h2>
