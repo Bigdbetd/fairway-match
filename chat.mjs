@@ -1,4 +1,4 @@
-// Private text chats for accepted duos and the four participants of a challenge.
+// Private text chats for accepted duos, challenges and recruited tournament teams.
 const maxId = 2147483647;
 const isId = value => Number.isInteger(value) && value > 0 && value <= maxId;
 const pageSize = 50;
@@ -16,6 +16,19 @@ export async function initializeChat(db) {
       CHECK ((duo_id IS NULL) <> (challenge_id IS NULL))
     )
   `);
+  // Upgrade the existing two-destination schema while preserving its messages.
+  await db.query(`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS tournament_id integer
+    REFERENCES tournament_openings(id) ON DELETE CASCADE`);
+  await db.query(`
+    DO $$ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'chat_messages'::regclass
+          AND conname = 'chat_messages_one_destination') THEN
+        ALTER TABLE chat_messages DROP CONSTRAINT IF EXISTS chat_messages_check;
+        ALTER TABLE chat_messages ADD CONSTRAINT chat_messages_one_destination
+          CHECK (num_nonnulls(duo_id, challenge_id, tournament_id) = 1);
+      END IF;
+    END $$`);
+  await db.query('CREATE INDEX IF NOT EXISTS chat_messages_tournament ON chat_messages (tournament_id, id DESC)');
   await db.query('CREATE INDEX IF NOT EXISTS chat_messages_duo ON chat_messages (duo_id, id DESC)');
   await db.query('CREATE INDEX IF NOT EXISTS chat_messages_challenge ON chat_messages (challenge_id, id DESC)');
   await db.query(`
@@ -46,6 +59,15 @@ const destinations = {
         AND d.status IN ('active', 'ended')
     `
   },
+  tournament: {
+    column: 'tournament_id',
+    access: `
+      SELECT t.id, (NOT t.cancelled AND t.event_time > CURRENT_TIMESTAMP) AS can_send
+      FROM tournament_openings t
+      WHERE t.id = $1 AND (t.owner_id = $2 OR $2 = ANY(t.member_ids))
+      FOR SHARE
+    `
+  },
   challenge: {
     column: 'challenge_id',
     access: `
@@ -71,22 +93,27 @@ function target(kind, chatId) {
 export async function listChatMessages(db, kind, chatId, accountId, before = null) {
   const { column, access } = target(kind, chatId);
   if (before !== null && !isId(before)) throw new TypeError('Invalid message cursor');
-  const membership = (await db.query(access, [chatId, accountId])).rows[0];
-  if (!membership) return null;
   const { rows } = await db.query(`
-    SELECT m.id, a.display_name AS "authorName", m.body,
-      m.created_at AS "createdAt", m.sender_id = $2 AS mine,
-      EXISTS (SELECT 1 FROM chat_message_reports r
-              WHERE r.message_id = m.id AND r.reporter_id = $2) AS reported
-    FROM chat_messages m JOIN accounts a ON a.id = m.sender_id
-    WHERE m.${column} = $1 AND ($3::integer IS NULL OR m.id < $3)
-    ORDER BY m.id DESC LIMIT ${pageSize + 1}
+    WITH membership AS (${access})
+    SELECT membership.can_send, m.id, m."authorName", m.body, m."createdAt", m.mine, m.reported
+    FROM membership LEFT JOIN LATERAL (
+      SELECT messages.id, a.display_name AS "authorName", messages.body,
+        messages.created_at AS "createdAt", messages.sender_id = $2 AS mine,
+        EXISTS (SELECT 1 FROM chat_message_reports r
+                WHERE r.message_id = messages.id AND r.reporter_id = $2) AS reported
+      FROM chat_messages messages JOIN accounts a ON a.id = messages.sender_id
+      WHERE messages.${column} = membership.id AND ($3::integer IS NULL OR messages.id < $3)
+      ORDER BY messages.id DESC LIMIT ${pageSize + 1}
+    ) m ON TRUE
+    ORDER BY m.id DESC
   `, [chatId, accountId, before]);
-  const page = rows.slice(0, pageSize);
+  if (!rows.length) return null;
+  const messages = rows.filter(row => row.id !== null).map(({can_send, ...message}) => message);
+  const page = messages.slice(0, pageSize);
   return {
-    canSend: membership.can_send,
+    canSend: rows[0].can_send,
     messages: page.reverse(),
-    nextBefore: rows.length > pageSize ? page[0].id : null
+    nextBefore: messages.length > pageSize ? page[0].id : null
   };
 }
 

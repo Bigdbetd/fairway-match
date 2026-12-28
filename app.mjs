@@ -7,6 +7,7 @@ import { createMatch, joinMatch, listMatches } from './matches.mjs';
 import { findGolfers, getProfile, saveProfile } from './profiles.mjs';
 import { changeDuo, findDuos, inviteDuo, listMyDuos } from './duos.mjs';
 import { actOnChallenge, listMyChallenges, proposeChallenge } from './challenges.mjs';
+import { createTournament, discoverTournaments, listMyTournaments, actOnTournament } from './tournaments.mjs';
 import { listChatMessages, reportChatMessage, sendChatMessage } from './chat.mjs';
 
 const cookieName = 'fairway_session';
@@ -78,7 +79,7 @@ export function createApp(db, { secureCookies = true } = {}) {
     res.sendStatus(204);
   });
 
-  app.use(['/api/matches', '/api/profile', '/api/golfers', '/api/duos', '/api/challenges'], async (req, res, next) => {
+  app.use(['/api/matches', '/api/profile', '/api/golfers', '/api/duos', '/api/challenges', '/api/tournaments'], async (req, res, next) => {
     const account = await getAccount(db, readToken(req));
     if (!account) return res.status(401).json({ error: 'Sign in to continue' });
     res.locals.account = account;
@@ -166,6 +167,41 @@ export function createApp(db, { secureCookies = true } = {}) {
     res.json({ challenge });
   });
 
+  app.get('/api/tournaments', async (_req, res) => {
+    res.json({ tournaments: await listMyTournaments(db, res.locals.account.id) });
+  });
+
+  app.get('/api/tournaments/discover', async (req, res) => {
+    try {
+      res.json({ tournaments: await discoverTournaments(db, res.locals.account.id, req.query) });
+    } catch (error) {
+      if (error instanceof TypeError) return res.status(400).json({ error: error.message });
+      throw error;
+    }
+  });
+
+  app.post('/api/tournaments', async (req, res) => {
+    try {
+      const tournament = await createTournament(db, res.locals.account.id, req.body);
+      if (!tournament) return res.status(409).json({ error: 'Tournament is no longer available' });
+      res.status(201).json({ tournament });
+    } catch (error) {
+      if (error instanceof TypeError) return res.status(400).json({ error: error.message });
+      throw error;
+    }
+  });
+
+  app.post('/api/tournaments/:id/action', async (req, res) => {
+    try {
+      const tournament = await actOnTournament(db, res.locals.account.id, Number(req.params.id), req.body);
+      if (!tournament) return res.status(409).json({ error: 'Tournament or application unavailable for that action' });
+      res.json({ tournament });
+    } catch (error) {
+      if (error instanceof TypeError) return res.status(400).json({ error: error.message });
+      throw error;
+    }
+  });
+
   function chatRoutes(path, kind) {
     app.get(path, async (req, res) => {
       try {
@@ -211,6 +247,7 @@ export function createApp(db, { secureCookies = true } = {}) {
 
   chatRoutes('/api/duos/:id/chat', 'duo');
   chatRoutes('/api/challenges/:id/chat', 'challenge');
+  chatRoutes('/api/tournaments/:id/chat', 'tournament');
 
   app.post('/api/matches', async (req, res) => {
     const match = await createMatch(db, res.locals.account.id, req.body);

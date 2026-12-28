@@ -175,5 +175,5 @@ export function setupDuos(request) {
     }
   });
 
-  return { reset, choosePartner, refreshMyDuos, refreshChallenges: challengeUI.refresh };
+  return { reset, choosePartner, refreshMyDuos, refreshChallenges: challengeUI.refresh, openChat: chatUI.open, refreshChat: chatUI.refresh };
 }

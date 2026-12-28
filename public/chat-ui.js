@@ -120,17 +120,27 @@ export function setupChat(request) {
       const data = await request(path);
       if (generation !== epoch) return;
       applyPage(data, false);
+      if (status.textContent === 'Chat not available') status.textContent = '';
     } catch (error) {
-      if (generation === epoch) status.textContent = error.message;
+      if (generation === epoch) {
+        messages.clear();
+        initialLoaded = false;
+        nextBefore = null;
+        list.replaceChildren();
+        form.hidden = true;
+        older.hidden = true;
+        hideReport();
+        status.textContent = error.message;
+      }
     } finally {
       if (generation === epoch) refreshing = false;
     }
   }
 
   function open(kind, id, title) {
-    if (!signedIn || !['duo','challenge'].includes(kind)) return;
+    if (!signedIn || !['duo','challenge','tournament'].includes(kind)) return;
     close();
-    current = { path: `/api/${kind === 'duo' ? 'duos' : 'challenges'}/${id}/chat` };
+    current = { path: `/api/${({duo:'duos',challenge:'challenges',tournament:'tournaments'})[kind]}/${id}/chat` };
     heading.textContent = title + ' chat';
     panel.hidden = false;
     heading.focus();

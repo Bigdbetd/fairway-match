@@ -62,3 +62,18 @@ label:has(input[type="checkbox"]) { display: flex; align-items: start; gap: .5re
 #chat-report-excerpt { overflow-wrap: anywhere; }
 #chat-status:empty { display: none; }
 @media (max-width: 480px) { #chat-section { padding: .75rem; } }
+
+#tournament-section { border: 1px solid #b7c8bc; border-radius: .75rem; padding: 1rem; min-width: 0; }
+#tournament-section h2, #tournament-create h3, #tournament-search h3 { margin-top: 0; }
+#tournament-create textarea { font: inherit; width: 100%; min-width: 0; box-sizing: border-box;
+  border: 1px solid #799183; border-radius: .35rem; padding: .5rem; resize: vertical; }
+.tournament-list { list-style: none; padding: 0; }
+.tournament-list > li { border-bottom: 1px solid #d8e4db; padding: 1rem 0; overflow-wrap: anywhere; }
+.tournament-list h3 { margin: 0 0 .4rem; }
+.tournament-list p { margin: .25rem 0; }
+.tournament-state { font-weight: 600; color: #174e36; }
+.tournament-notes { white-space: pre-wrap; }
+.tournament-applicant { background: #f1f5ef; padding: .6rem; border-radius: .35rem; margin: .65rem 0; }
+.tournament-list button { margin: .5rem .35rem 0 0; }
+#tournament-status:empty, #tournament-search-status:empty, .tournament-list:empty { display: none; }
+@media (max-width: 480px) { #tournament-section { padding: .75rem; } }

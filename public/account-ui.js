@@ -1,3 +1,4 @@
+import { setupTournaments } from './tournament-ui.js';
 import { setupDuos } from './duo-ui.js';
 
 const forms = document.querySelector('#forms');
@@ -14,6 +15,7 @@ function showAccount(account) {
   forms.hidden = Boolean(account);
   accountPanel.hidden = !account;
   duoUI.reset(Boolean(account));
+  tournamentUI.reset(Boolean(account));
   if (!account) {
     matchRequest += 1;
     upcomingMatches = [];
@@ -41,6 +43,7 @@ async function request(path, data) {
 }
 
 const duoUI = setupDuos(request);
+const tournamentUI = setupTournaments(request, duoUI.openChat, duoUI.refreshChat);
 
 function renderMatches() {
   const matches = upcomingMatches.filter((match) => {
@@ -201,7 +204,7 @@ handleForm('#register', async (fields) => {
 handleForm('#sign-in', async (fields) => {
   const { account } = await request('/api/sessions', fields);
   showAccount(account);
-  await Promise.all([loadProfile(), refreshMatches(), duoUI.refreshMyDuos(), duoUI.refreshChallenges()]);
+  await Promise.all([loadProfile(), refreshMatches(), duoUI.refreshMyDuos(), duoUI.refreshChallenges(), tournamentUI.refresh()]);
 });
 
 handleForm('#create-match', async (fields) => {
@@ -228,7 +231,7 @@ const session = await fetch('/api/session').catch(() => null);
 if (session?.ok) {
   const { account } = await session.json();
   showAccount(account);
-  await Promise.all([loadProfile(), refreshMatches(), duoUI.refreshMyDuos(), duoUI.refreshChallenges()]);
+  await Promise.all([loadProfile(), refreshMatches(), duoUI.refreshMyDuos(), duoUI.refreshChallenges(), tournamentUI.refresh()]);
 } else {
   showAccount();
   if (session?.status !== 401) status.textContent = 'Account service is temporarily unavailable.';

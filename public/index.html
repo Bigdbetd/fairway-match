@@ -91,6 +91,50 @@
         <button id="refresh-challenges" type="button">Refresh challenges</button>
         <ul id="challenge-list" class="challenge-list"></ul>
       </section>
+      <section id="tournament-section" aria-labelledby="tournament-heading">
+        <h2 id="tournament-heading">Tournament partner finder</h2>
+        <p>Find teammates for a golf tournament. Listings are visible to signed-in golfers and do not register you for the actual event or process payments. Accepted teammates can read the team’s existing chat.</p>
+        <form id="tournament-create">
+          <h3>Post an opening</h3>
+          <label>Tournament name <input name="title" minlength="2" maxlength="100" required></label>
+          <label>Course <input name="course" minlength="2" maxlength="100" required></label>
+          <label>City and state <input name="city" minlength="2" maxlength="80" placeholder="Foley, AL" required></label>
+          <label>Event time (<span id="tournament-timezone">device local time</span>) <input name="eventTime" type="datetime-local" required></label>
+          <label>Format <select name="format">
+            <option value="scramble">Scramble</option><option value="best-ball">Best ball</option>
+            <option value="stroke-play">Stroke play</option><option value="match-play">Match play</option><option value="other">Other</option>
+          </select></label>
+          <label>Total team size (including you) <select name="capacity">
+            <option value="2">2 players</option><option value="3">3 players</option><option value="4" selected>4 players</option>
+          </select></label>
+          <label>Preferred skill level <select name="preferredSkill">
+            <option value="any">Any</option><option value="beginner">Beginner</option>
+            <option value="intermediate">Intermediate</option><option value="advanced">Advanced</option>
+          </select></label>
+          <label>Details (optional) <textarea name="notes" rows="3" maxlength="500" placeholder="Team goals or event details. No private contact information."></textarea></label>
+          <button type="submit">Post tournament opening</button>
+        </form>
+        <h3>My tournaments and requests</h3>
+        <p id="tournament-status" role="status" aria-live="polite"></p>
+        <button id="refresh-tournaments" type="button">Refresh tournaments</button>
+        <ul id="my-tournaments" class="tournament-list"></ul>
+        <form id="tournament-search">
+          <h3>Find tournaments</h3>
+          <label>City or state <input name="city" maxlength="80"></label>
+          <label>Format <select name="format">
+            <option value="">Any</option><option value="scramble">Scramble</option>
+            <option value="best-ball">Best ball</option><option value="stroke-play">Stroke play</option>
+            <option value="match-play">Match play</option><option value="other">Other</option>
+          </select></label>
+          <label>Skill preference <select name="skill">
+            <option value="">Any</option><option value="beginner">Beginner</option>
+            <option value="intermediate">Intermediate</option><option value="advanced">Advanced</option>
+          </select></label>
+          <button type="submit">Find tournament openings</button>
+          <p id="tournament-search-status" role="status" aria-live="polite"></p>
+          <ul id="tournament-results" class="tournament-list"></ul>
+        </form>
+      </section>
       <section id="chat-section" aria-labelledby="chat-heading" hidden>
         <h2 id="chat-heading" tabindex="-1">Chat</h2>
         <button id="chat-close" type="button">Close chat</button>

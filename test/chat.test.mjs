@@ -7,6 +7,7 @@ import { initializeMatches } from '../matches.mjs';
 import { initializeProfiles } from '../profiles.mjs';
 import { initializeDuos } from '../duos.mjs';
 import { initializeChallenges } from '../challenges.mjs';
+import { initializeTournaments } from '../tournaments.mjs';
 import { initializeChat } from '../chat.mjs';
 import { createApp } from '../app.mjs';
 
@@ -21,6 +22,7 @@ test('private duo and match chats enforce membership, reporting, pagination, and
     await initializeProfiles(db);
     await initializeDuos(db);
     await initializeChallenges(db);
+    await initializeTournaments(db);
     await initializeChat(db);
     await initializeChat(db);
     const server = createApp(db).listen(0, '127.0.0.1');

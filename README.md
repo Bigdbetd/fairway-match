@@ -184,6 +184,29 @@ The challenge API test suite exercises four-person confirmation, concurrent conf
 - Open **Team chat** on a duo or **Match chat** on a challenge. Send text, refresh manually or leave the conversation open for its five-second foreground poll. The message body is rendered as text, not HTML, and limited to 1,000 characters.
 - Access is checked server-side for every request. Pending duo invitations do not grant access. Ended duos and cancelled, declined, expired or invalidated challenges remain readable by their participants but cannot accept messages. A chronological page contains the newest 50 messages, with a cursor for older pages.
 - The database atomically caps sending at 20 messages per account per fixed minute across all chats. Participants can report another member's message once, choosing a reason; reports are stored privately. Reports are not yet processed by a moderator dashboard, and general user blocking is not implemented.
-- This is messaging between existing teammates and match participants, not unsolicited direct messages between strangers. General direct-message requests, tournament chats, attachments, push notifications, blocking, moderation workflows, retention/account deletion, and scaling review remain separate release work.
+- This is messaging between existing teammates and match participants, not unsolicited direct messages between strangers. General direct-message requests, attachments, push notifications, blocking, moderation workflows, retention/account deletion, and scaling review remain separate release work.
 
 The API suite tests outsider denial, pre-acceptance denial, private thread separation, pagination, literal text, reporting scope, rate limiting and concurrent sends, and read-only behaviour. Docker CI runs the chat suite on PostgreSQL as well.
+
+
+## Tournament partner marketplace (non-cash)
+
+- In the signed-in web preview, open **Tournament partner finder**. Post a tournament name, course, city/state, future event time, format, preferred skill level, total team size (2–4 including the host), and optional notes. Listing creation explicitly shares the host display name and event details with signed-in golfers.
+- Search open listings by city/state text, tournament format and skill preference. This is a user-posted marketplace, not a tournament feed, GPS radius search, event registration service, course reservation, or payment processor. Skill preference is informational, not an eligibility restriction.
+- Request a spot; the host sees the applicant's display name and skill only if their profile is discoverable. Other applicants cannot see the queue. Hosts approve or decline requests. Applicants can withdraw, and accepted members can leave before the event. Closed requests cannot be submitted again on the same listing.
+- A single conditional PostgreSQL row update enforces host authority, membership, availability and remaining capacity in every recruitment transition. Simultaneous approvals cannot overfill the team. There are up to 50 pending requests per listing; discovery returns up to 50 openings, and the personal list returns up to 100 records.
+- A team chat is available to the host and approved members only. New members can see the existing conversation; people who leave lose access. An event whose start time passes or a cancelled listing becomes read-only for existing members. Tournament chats reuse the same text-only, report, pagination and account-wide sending limit features as match chats.
+- Hosts can cancel their listing (not the real tournament). Pending requests expire with the event. No official calendar, tee-time booking, entry-fee collection, prize pool, stakes, deposits, wallets or payments are implemented.
+
+API (session required):
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | /api/tournaments | My listings and requests |
+| GET | /api/tournaments/discover?city=&format=&skill= | Search open listings |
+| POST | /api/tournaments | Post an opening |
+| POST | /api/tournaments/:id/action | request, withdraw, accept, decline, leave or cancel; host accept/decline requires applicantId |
+| GET / POST | /api/tournaments/:id/chat | Private team conversation |
+| POST | /api/tournaments/:id/chat/:messageId/report | Report a message |
+
+The tournament integration suite covers search, validation, applicant privacy, unauthorized actions, concurrent approvals and duplicates, capacity, withdrawal, leaving and access revocation, reporting, cancellation and expiry. Docker CI also exercises this suite against PostgreSQL. Future work: listing abuse reports and moderation, listing/edit/spam limits, richer filters with real location data, event verification, larger rosters, pagination, notifications and native iOS/Android clients.
