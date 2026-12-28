@@ -1,5 +1,5 @@
 // Non-cash 2v2 match proposal and unanimous confirmation preview.
-export function setupChallenges(request) {
+export function setupChallenges(request, openChat) {
   const form = document.querySelector('#challenge-form');
   const opponent = document.querySelector('#challenge-opponent');
   const teamSelect = form.elements.challengerDuoId;
@@ -132,6 +132,12 @@ export function setupChallenges(request) {
             (challenge.hasConfirmed || challenge.status === 'confirmed')) {
           addAction(item, challenge, 'cancel', 'Cancel challenge');
         }
+        const chat = document.createElement('button');
+        chat.type = 'button';
+        chat.textContent = 'Match chat';
+        chat.addEventListener('click', () => openChat('challenge', challenge.id,
+          challenge.challengerName + ' vs ' + challenge.opponentName));
+        item.append(chat);
         list.append(item);
       }
     } catch (error) {

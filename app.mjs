@@ -7,6 +7,7 @@ import { createMatch, joinMatch, listMatches } from './matches.mjs';
 import { findGolfers, getProfile, saveProfile } from './profiles.mjs';
 import { changeDuo, findDuos, inviteDuo, listMyDuos } from './duos.mjs';
 import { actOnChallenge, listMyChallenges, proposeChallenge } from './challenges.mjs';
+import { listChatMessages, reportChatMessage, sendChatMessage } from './chat.mjs';
 
 const cookieName = 'fairway_session';
 
@@ -164,6 +165,52 @@ export function createApp(db, { secureCookies = true } = {}) {
     if (!challenge) return res.status(409).json({ error: 'Challenge unavailable for that action' });
     res.json({ challenge });
   });
+
+  function chatRoutes(path, kind) {
+    app.get(path, async (req, res) => {
+      try {
+        const before = req.query.before === undefined ? null :
+          typeof req.query.before === 'string' && /^\d+$/.test(req.query.before) ? Number(req.query.before) : NaN;
+        const chat = await listChatMessages(db, kind, Number(req.params.id), res.locals.account.id, before);
+        if (!chat) return res.status(404).json({ error: 'Chat not available' });
+        res.json(chat);
+      } catch (error) {
+        if (error instanceof TypeError) return res.status(400).json({ error: error.message });
+        throw error;
+      }
+    });
+
+    app.post(path, async (req, res) => {
+      try {
+        const result = await sendChatMessage(db, kind, Number(req.params.id), res.locals.account.id, req.body);
+        if (result.status === 'unavailable') return res.status(404).json({ error: 'Chat not available' });
+        if (result.status === 'closed') return res.status(409).json({ error: 'This chat is read-only' });
+        if (result.status === 'limited') {
+          res.set('Retry-After', '60');
+          return res.status(429).json({ error: 'Message limit reached. Try again shortly.' });
+        }
+        res.status(201).json({ message: result.message });
+      } catch (error) {
+        if (error instanceof TypeError) return res.status(400).json({ error: error.message });
+        throw error;
+      }
+    });
+
+    app.post(path + '/:messageId/report', async (req, res) => {
+      try {
+        const recorded = await reportChatMessage(db, kind, Number(req.params.id),
+          res.locals.account.id, Number(req.params.messageId), req.body);
+        if (!recorded) return res.status(409).json({ error: 'Report unavailable or already recorded' });
+        res.status(201).json({ reported: true });
+      } catch (error) {
+        if (error instanceof TypeError) return res.status(400).json({ error: error.message });
+        throw error;
+      }
+    });
+  }
+
+  chatRoutes('/api/duos/:id/chat', 'duo');
+  chatRoutes('/api/challenges/:id/chat', 'challenge');
 
   app.post('/api/matches', async (req, res) => {
     const match = await createMatch(db, res.locals.account.id, req.body);

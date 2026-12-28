@@ -153,7 +153,7 @@ Use the upcoming-matches filter to switch between all visible matches, rounds wi
 
 ## Competitive matchmaking development — duo invitations
 
-This is the first non-cash matchmaking slice, exposed in the existing mobile-responsive web interface. Native clients, messaging, and scoring remain future work. The non-cash challenge workflow is described below. No deposits, wagers or payouts are implemented.
+This is the first non-cash matchmaking slice, exposed in the existing mobile-responsive web interface. Native clients, general direct messaging, and scoring remain future work. The non-cash challenge and private team/match chat workflows are described below. No deposits, wagers or payouts are implemented.
 
 1. Sign in as two golfers, and enable discovery with a city and skill on both profiles.
 2. Find the other golfer by city or skill and choose **Invite to duo**. Enter a team name and send the invitation.
@@ -174,6 +174,16 @@ Two active duos, each with two distinct golfers who opted into discovery, can no
 4. Only after all four confirmations does the challenge display as scheduled. This coordinates the proposed game; it does not book or reserve a tee time at the course.
 5. A participant may decline an unconfirmed proposal or cancel a future challenge. Pending requests expire after the proposed tee time. Ending a duo before the tee time invalidates affected open challenges.
 
-Challenge records are visible only to the four participants. The API atomically validates membership, state, and confirmations; reciprocal proposals for the exact same teams and tee time cannot both remain open. Amounts, stakes, or wallet fields are not accepted. This slice does not prevent unrelated overlapping tee times or reserve a course, and does not yet implement rescheduling, real-time notifications, messaging, scores, or money.
+Challenge records are visible only to the four participants. The API atomically validates membership, state, and confirmations; reciprocal proposals for the exact same teams and tee time cannot both remain open. Amounts, stakes, or wallet fields are not accepted. This slice does not prevent unrelated overlapping tee times or reserve a course, and does not yet implement rescheduling, push notifications, scores, or money. Private match chats are described below.
 
 The challenge API test suite exercises four-person confirmation, concurrent confirmations, authorization, cross-team overlap, duplicate proposals, opt-in visibility, expiry, ending a duo, and cancellation. The Docker smoke gate also runs this suite against PostgreSQL.
+
+## Private team and match chats
+
+- An accepted duo automatically has a private two-person thread. A challenge automatically has a private thread for its four participants; no additional group creation is necessary.
+- Open **Team chat** on a duo or **Match chat** on a challenge. Send text, refresh manually or leave the conversation open for its five-second foreground poll. The message body is rendered as text, not HTML, and limited to 1,000 characters.
+- Access is checked server-side for every request. Pending duo invitations do not grant access. Ended duos and cancelled, declined, expired or invalidated challenges remain readable by their participants but cannot accept messages. A chronological page contains the newest 50 messages, with a cursor for older pages.
+- The database atomically caps sending at 20 messages per account per fixed minute across all chats. Participants can report another member's message once, choosing a reason; reports are stored privately. Reports are not yet processed by a moderator dashboard, and general user blocking is not implemented.
+- This is messaging between existing teammates and match participants, not unsolicited direct messages between strangers. General direct-message requests, tournament chats, attachments, push notifications, blocking, moderation workflows, retention/account deletion, and scaling review remain separate release work.
+
+The API suite tests outsider denial, pre-acceptance denial, private thread separation, pagination, literal text, reporting scope, rate limiting and concurrent sends, and read-only behaviour. Docker CI runs the chat suite on PostgreSQL as well.

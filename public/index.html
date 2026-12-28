@@ -91,6 +91,33 @@
         <button id="refresh-challenges" type="button">Refresh challenges</button>
         <ul id="challenge-list" class="challenge-list"></ul>
       </section>
+      <section id="chat-section" aria-labelledby="chat-heading" hidden>
+        <h2 id="chat-heading" tabindex="-1">Chat</h2>
+        <button id="chat-close" type="button">Close chat</button>
+        <button id="chat-refresh" type="button">Refresh messages</button>
+        <p id="chat-status" role="status" aria-live="polite"></p>
+        <button id="chat-older" type="button" hidden>Load earlier messages</button>
+        <ul id="chat-messages" class="chat-messages" aria-label="Conversation"></ul>
+        <p id="chat-read-only" hidden>This conversation is read-only.</p>
+        <form id="chat-compose" hidden>
+          <label>Message <textarea name="body" maxlength="1000" rows="3" required></textarea></label>
+          <button type="submit">Send message</button>
+        </form>
+        <form id="chat-report" hidden>
+          <h3>Report message</h3>
+          <p id="chat-report-excerpt"></p>
+          <label>Reason
+            <select name="reason" required>
+              <option value="harassment">Harassment</option>
+              <option value="spam">Spam</option>
+              <option value="unsafe">Unsafe content</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <button type="submit">Submit report</button>
+          <button type="button" id="chat-report-cancel">Cancel</button>
+        </form>
+      </section>
       <form id="create-match">
         <h2>Create a match</h2>
         <label>Golf course <input name="course" minlength="2" maxlength="100" required></label>

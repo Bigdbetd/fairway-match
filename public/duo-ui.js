@@ -1,8 +1,10 @@
 import { setupChallenges } from './challenge-ui.js';
+import { setupChat } from './chat-ui.js';
 
 // Built-in web preview for the first competitive matchmaking workflow.
 export function setupDuos(request) {
-  const challengeUI = setupChallenges(request);
+  const chatUI = setupChat(request);
+  const challengeUI = setupChallenges(request, chatUI.open);
   const inviteForm = document.querySelector('#duo-invite');
   const selectedPartner = document.querySelector('#duo-partner');
   const myList = document.querySelector('#my-duos');
@@ -29,6 +31,7 @@ export function setupDuos(request) {
     searchId++;
     signedIn = active;
     challengeUI.reset(active);
+    chatUI.reset(active);
     hideInvite();
     myList.replaceChildren();
     duoStatus.textContent = '';
@@ -58,7 +61,7 @@ export function setupDuos(request) {
         await request(`/api/duos/${duo.id}/action`, { action });
         if (generation !== epoch) return;
         duoStatus.textContent = 'Duo updated.';
-        await Promise.all([refreshMyDuos(), challengeUI.refresh()]);
+        await Promise.all([refreshMyDuos(), challengeUI.refresh(), chatUI.refresh()]);
       } catch (error) {
         if (generation === epoch) duoStatus.textContent = error.message;
       } finally {
@@ -100,6 +103,13 @@ export function setupDuos(request) {
           addAction(item, duo, 'decline', 'Decline');
         } else if (duo.status === 'active') {
           addAction(item, duo, 'end', 'End duo');
+        }
+        if (['active', 'ended'].includes(duo.status)) {
+          const chat = document.createElement('button');
+          chat.type = 'button';
+          chat.textContent = 'Team chat';
+          chat.addEventListener('click', () => chatUI.open('duo', duo.id, duo.name));
+          item.append(chat);
         }
         myList.append(item);
       }

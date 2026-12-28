@@ -1,0 +1,152 @@
+// Private text chats for accepted duos and the four participants of a challenge.
+const maxId = 2147483647;
+const isId = value => Number.isInteger(value) && value > 0 && value <= maxId;
+const pageSize = 50;
+const reports = new Set(['harassment', 'spam', 'unsafe', 'other']);
+
+export async function initializeChat(db) {
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS chat_messages (
+      id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      duo_id integer REFERENCES golf_duos(id) ON DELETE CASCADE,
+      challenge_id integer REFERENCES duo_challenges(id) ON DELETE CASCADE,
+      sender_id integer NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      body text NOT NULL CHECK (char_length(body) BETWEEN 1 AND 1000),
+      created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CHECK ((duo_id IS NULL) <> (challenge_id IS NULL))
+    )
+  `);
+  await db.query('CREATE INDEX IF NOT EXISTS chat_messages_duo ON chat_messages (duo_id, id DESC)');
+  await db.query('CREATE INDEX IF NOT EXISTS chat_messages_challenge ON chat_messages (challenge_id, id DESC)');
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS chat_rate_limits (
+      account_id integer PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+      window_started timestamptz NOT NULL,
+      message_count integer NOT NULL CHECK (message_count BETWEEN 1 AND 20)
+    )
+  `);
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS chat_message_reports (
+      message_id integer NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
+      reporter_id integer NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      reason text NOT NULL CHECK (reason IN ('harassment','spam','unsafe','other')),
+      created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (message_id, reporter_id)
+    )
+  `);
+}
+
+const destinations = {
+  duo: {
+    column: 'duo_id',
+    access: `
+      SELECT d.id, d.status = 'active' AS can_send
+      FROM golf_duos d
+      WHERE d.id = $1 AND $2 IN (d.inviter_id, d.invitee_id)
+        AND d.status IN ('active', 'ended')
+    `
+  },
+  challenge: {
+    column: 'challenge_id',
+    access: `
+      SELECT c.id,
+        (a.status = 'active' AND b.status = 'active'
+          AND (c.status = 'confirmed' OR
+               (c.status = 'pending' AND c.tee_time > CURRENT_TIMESTAMP))) AS can_send
+      FROM duo_challenges c
+      JOIN golf_duos a ON a.id = c.challenger_duo_id
+      JOIN golf_duos b ON b.id = c.opponent_duo_id
+      WHERE c.id = $1 AND $2 = ANY(c.participants)
+    `
+  }
+};
+
+function target(kind, chatId) {
+  if (!Object.hasOwn(destinations, kind) || !isId(chatId)) {
+    throw new TypeError('Invalid chat');
+  }
+  return destinations[kind];
+}
+
+export async function listChatMessages(db, kind, chatId, accountId, before = null) {
+  const { column, access } = target(kind, chatId);
+  if (before !== null && !isId(before)) throw new TypeError('Invalid message cursor');
+  const membership = (await db.query(access, [chatId, accountId])).rows[0];
+  if (!membership) return null;
+  const { rows } = await db.query(`
+    SELECT m.id, a.display_name AS "authorName", m.body,
+      m.created_at AS "createdAt", m.sender_id = $2 AS mine,
+      EXISTS (SELECT 1 FROM chat_message_reports r
+              WHERE r.message_id = m.id AND r.reporter_id = $2) AS reported
+    FROM chat_messages m JOIN accounts a ON a.id = m.sender_id
+    WHERE m.${column} = $1 AND ($3::integer IS NULL OR m.id < $3)
+    ORDER BY m.id DESC LIMIT ${pageSize + 1}
+  `, [chatId, accountId, before]);
+  const page = rows.slice(0, pageSize);
+  return {
+    canSend: membership.can_send,
+    messages: page.reverse(),
+    nextBefore: rows.length > pageSize ? page[0].id : null
+  };
+}
+
+export async function sendChatMessage(db, kind, chatId, accountId, input) {
+  const { column, access } = target(kind, chatId);
+  if (!input || typeof input !== 'object' || Array.isArray(input) ||
+      Object.keys(input).some(key => key !== 'body') || typeof input.body !== 'string') {
+    throw new TypeError('Send a text message');
+  }
+  const body = input.body.trim();
+  if (!body || body.length > 1000 || body.includes('\0')) {
+    throw new TypeError('Enter a message of 1–1000 characters');
+  }
+  // Membership, a per-account fixed-window rate limit, and message insertion
+  // are part of one statement. Concurrent requests cannot each bypass the cap.
+  const { rows } = await db.query(`
+    WITH membership AS (${access}),
+    claim AS (
+      INSERT INTO chat_rate_limits (account_id, window_started, message_count)
+      SELECT $2, CURRENT_TIMESTAMP, 1 FROM membership WHERE can_send
+      ON CONFLICT (account_id) DO UPDATE SET
+        message_count = CASE WHEN chat_rate_limits.window_started <= CURRENT_TIMESTAMP - INTERVAL '1 minute'
+          THEN 1 ELSE chat_rate_limits.message_count + 1 END,
+        window_started = CASE WHEN chat_rate_limits.window_started <= CURRENT_TIMESTAMP - INTERVAL '1 minute'
+          THEN CURRENT_TIMESTAMP ELSE chat_rate_limits.window_started END
+      WHERE chat_rate_limits.window_started <= CURRENT_TIMESTAMP - INTERVAL '1 minute'
+        OR chat_rate_limits.message_count < 20
+      RETURNING account_id
+    ),
+    inserted AS (
+      INSERT INTO chat_messages (${column}, sender_id, body)
+      SELECT $1, $2, $3 FROM claim
+      RETURNING id, body, created_at
+    )
+    SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM membership) THEN 'unavailable'
+      WHEN NOT EXISTS (SELECT 1 FROM membership WHERE can_send) THEN 'closed'
+      WHEN NOT EXISTS (SELECT 1 FROM claim) THEN 'limited' ELSE 'sent' END AS status,
+      i.id, i.body, i.created_at AS "createdAt"
+    FROM (SELECT 1) AS seed LEFT JOIN inserted i ON TRUE
+  `, [chatId, accountId, body]);
+  const result = rows[0];
+  return result.status === 'sent' ?
+    { status: 'sent', message: { id: result.id, body: result.body, createdAt: result.createdAt } } :
+    { status: result.status };
+}
+
+export async function reportChatMessage(db, kind, chatId, accountId, messageId, input) {
+  const { column, access } = target(kind, chatId);
+  const reason = input?.reason;
+  if (!isId(messageId) || typeof reason !== 'string' || !reports.has(reason)) {
+    throw new TypeError('Choose a valid report reason');
+  }
+  const { rows } = await db.query(`
+    WITH membership AS (${access})
+    INSERT INTO chat_message_reports (message_id, reporter_id, reason)
+    SELECT m.id, $2, $4
+    FROM chat_messages m JOIN membership ON membership.id = m.${column}
+    WHERE m.id = $3 AND m.sender_id <> $2
+    ON CONFLICT DO NOTHING
+    RETURNING message_id
+  `, [chatId, accountId, messageId, reason]);
+  return Boolean(rows.length);
+}

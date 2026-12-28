@@ -43,3 +43,22 @@ label:has(input[type="checkbox"]) { display: flex; align-items: start; gap: .5re
 #challenge-section button + button { margin-left: .5rem; }
 #challenge-status:empty, .challenge-list:empty { display: none; }
 @media (max-width: 480px) { #challenge-section { padding: .75rem; } }
+
+#chat-section { border: 1px solid #b7c8bc; border-radius: .75rem; padding: 1rem; min-width: 0; }
+#chat-section h2 { margin-top: 0; overflow-wrap: anywhere; }
+#chat-section h3 { margin-top: 0; }
+#chat-section button + button { margin-left: .5rem; }
+#chat-older { margin-top: 1rem; }
+.chat-messages { list-style: none; display: grid; gap: .7rem; padding: 0; }
+.chat-message { background: #f1f5ef; border: 1px solid #d8e4db; border-radius: .7rem;
+  padding: .7rem; max-width: 90%; overflow-wrap: anywhere; justify-self: start; }
+.chat-message.mine { background: #dcefe0; justify-self: end; }
+.chat-meta { color: #52665a; font-size: .8rem; margin: 0 0 .25rem; }
+.chat-body { white-space: pre-wrap; margin: .3rem 0; }
+.chat-report-button { color: #174e36; background: transparent; padding: .15rem .45rem; font-size: .8rem; border: 1px solid #b7c8bc; }
+#chat-compose, #chat-report { margin-top: 1rem; }
+#chat-compose textarea { font: inherit; width: 100%; min-width: 0; box-sizing: border-box;
+  border: 1px solid #799183; border-radius: .35rem; padding: .5rem; resize: vertical; }
+#chat-report-excerpt { overflow-wrap: anywhere; }
+#chat-status:empty { display: none; }
+@media (max-width: 480px) { #chat-section { padding: .75rem; } }
