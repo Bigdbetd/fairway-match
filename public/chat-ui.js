@@ -1,5 +1,5 @@
 // Poll only the open private conversation. All message text is rendered as text.
-export function setupChat(request) {
+export function setupChat(request, playerActions) {
   const panel = document.querySelector('#chat-section');
   const heading = document.querySelector('#chat-heading');
   const list = document.querySelector('#chat-messages');
@@ -17,6 +17,7 @@ export function setupChat(request) {
   let initialLoaded = false;
   let nextBefore = null;
   let reportId = null;
+  let redactionVersion = 0;
   const messages = new Map();
 
   function hideReport() {
@@ -33,6 +34,7 @@ export function setupChat(request) {
     current = null;
     refreshing = false;
     initialLoaded = false;
+    redactionVersion = 0;
     nextBefore = null;
     messages.clear();
     panel.hidden = true;
@@ -76,6 +78,7 @@ export function setupChat(request) {
       text.textContent = message.body;
       item.append(meta, text);
       if (!message.mine) {
+        playerActions(item,message.authorId,message.authorName);
         if (message.reported) {
           const reported = document.createElement('small');
           reported.textContent = 'Reported';
@@ -95,6 +98,11 @@ export function setupChat(request) {
   }
 
   function applyPage(data, isOlder) {
+    const version=data.redactionVersion ?? 0;
+    if(version < redactionVersion) return;
+    if(version !== redactionVersion) {
+      redactionVersion=version; messages.clear(); initialLoaded=false; nextBefore=null; hideReport();
+    }
     form.hidden = !data.canSend;
     readOnly.hidden = data.canSend;
     if (!initialLoaded || isOlder) nextBefore = data.nextBefore;

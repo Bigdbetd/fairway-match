@@ -2,11 +2,12 @@ import express from 'express';
 import { fileURLToPath } from 'node:url';
 import { getAccount, registerAccount, sessionLifetimeMs, signIn, signOut } from './accounts.mjs';
 
-import { createMatch, joinMatch, listMatches } from './matches.mjs';
+import { createMatch, joinMatch, listMatches, leaveOrCancelMatch } from './matches.mjs';
 
 import { findGolfers, getProfile, saveProfile } from './profiles.mjs';
 import { changeDuo, findDuos, inviteDuo, listMyDuos } from './duos.mjs';
 import { actOnChallenge, listMyChallenges, proposeChallenge } from './challenges.mjs';
+import { getSafety, changeBlock, reportSubject, isModerator, listModerationReports, reviewReport } from './safety.mjs';
 import { submitResult, actOnResult, getMyRecords, getLeaderboards } from './results.mjs';
 import { createTournament, discoverTournaments, listMyTournaments, actOnTournament } from './tournaments.mjs';
 import { listChatMessages, reportChatMessage, sendChatMessage } from './chat.mjs';
@@ -80,11 +81,57 @@ export function createApp(db, { secureCookies = true } = {}) {
     res.sendStatus(204);
   });
 
-  app.use(['/api/matches', '/api/profile', '/api/golfers', '/api/duos', '/api/challenges', '/api/tournaments', '/api/records', '/api/leaderboards'], async (req, res, next) => {
+  app.use(['/api/matches', '/api/profile', '/api/golfers', '/api/duos', '/api/challenges', '/api/tournaments', '/api/records', '/api/leaderboards', '/api/safety', '/api/moderation'], async (req, res, next) => {
     const account = await getAccount(db, readToken(req));
     if (!account) return res.status(401).json({ error: 'Sign in to continue' });
     res.locals.account = account;
     next();
+  });
+
+  app.get('/api/safety', async (_req,res) => {
+    res.json(await getSafety(db,res.locals.account.id));
+  });
+  app.post('/api/safety/block', async (req,res) => {
+    try {
+      if (!await changeBlock(db,res.locals.account.id,req.body))
+        return res.status(409).json({error:'Golfer unavailable'});
+      res.json({updated:true});
+    } catch(error) {
+      if(error instanceof TypeError) return res.status(400).json({error:error.message});
+      throw error;
+    }
+  });
+  app.post('/api/safety/report', async (req,res) => {
+    try {
+      const report=await reportSubject(db,res.locals.account.id,req.body);
+      if(!report) return res.status(409).json({error:'Report unavailable or already recorded'});
+      res.status(201).json({reported:true});
+    } catch(error) {
+      if(error instanceof TypeError) return res.status(400).json({error:error.message});
+      throw error;
+    }
+  });
+  app.use('/api/moderation',async (_req,res,next)=>{
+    if(!await isModerator(db,res.locals.account.id)) return res.status(403).json({error:'Moderator access required'});
+    next();
+  });
+  app.get('/api/moderation/reports',async (req,res)=>{
+    try {
+      res.json({reports:await listModerationReports(db,res.locals.account.id,req.query)});
+    } catch(error) {
+      if(error instanceof TypeError) return res.status(400).json({error:error.message});
+      throw error;
+    }
+  });
+  app.post('/api/moderation/reports/:id/action',async (req,res)=>{
+    try {
+      const report=await reviewReport(db,res.locals.account.id,Number(req.params.id),req.body);
+      if(!report) return res.status(409).json({error:'Report unavailable for that review action'});
+      res.json({report});
+    } catch(error) {
+      if(error instanceof TypeError) return res.status(400).json({error:error.message});
+      throw error;
+    }
   });
 
   app.get('/api/profile', async (_req, res) => {
@@ -196,7 +243,7 @@ export function createApp(db, { secureCookies = true } = {}) {
 
   app.get('/api/leaderboards', async (req, res) => {
     try {
-      res.json(await getLeaderboards(db, req.query));
+      res.json(await getLeaderboards(db, res.locals.account.id, req.query));
     } catch (error) {
       if (error instanceof TypeError) return res.status(400).json({ error: error.message });
       throw error;
@@ -303,6 +350,17 @@ export function createApp(db, { secureCookies = true } = {}) {
     const match = await joinMatch(db, res.locals.account.id, matchId);
     if (!match) return res.status(409).json({ error: 'Match is unavailable or you already joined' });
     res.json({ match });
+  });
+
+  app.post('/api/matches/:id/action',async(req,res)=>{
+    try {
+      const match=await leaveOrCancelMatch(db,res.locals.account.id,Number(req.params.id),req.body?.action);
+      if(!match) return res.status(409).json({error:'Round unavailable for that action'});
+      res.json({match});
+    } catch(error) {
+      if(error instanceof TypeError) return res.status(400).json({error:error.message});
+      throw error;
+    }
   });
 
   app.use(express.static(fileURLToPath(new URL('./public/', import.meta.url))));

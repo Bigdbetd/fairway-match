@@ -78,7 +78,7 @@ test('duo invitations, membership permissions, and opt-in discovery', async (t) 
   const { duo } = await (first.status === 201 ? first : reverse).json();
   assert.equal(duo.status, 'pending');
   assert.deepEqual(await mine(sender), {
-    duos: [{ id: duo.id, name: 'The Green Team', status: 'pending', invitedByMe: true, partnerName: other }]
+    duos: [{ id: duo.id, name: 'The Green Team', status: 'pending', invitedByMe: true, partnerName: other, partnerId: recipient.id, contactRestricted: false }]
   });
   assert.equal((await mine(recipient)).duos[0].invitedByMe, false);
   assert.deepEqual(await mine(c), { duos: [] });

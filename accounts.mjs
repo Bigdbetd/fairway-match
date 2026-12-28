@@ -1,6 +1,7 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { scrypt } from 'node:crypto';
+import { initializeSafety } from './safety.mjs';
 import { normalizeRegistration } from './registration.mjs';
 
 const deriveKey = promisify(scrypt);
@@ -27,6 +28,7 @@ export async function initializeAccounts(db) {
       expires_at timestamptz NOT NULL
     )
   `);
+  await initializeSafety(db);
 }
 
 export async function registerAccount(db, input) {
@@ -49,7 +51,7 @@ export async function signIn(db, input) {
   }
   const result = await db.query(`
     SELECT id, display_name AS "displayName", password_salt, password_key
-    FROM accounts WHERE email = $1
+    FROM accounts WHERE email = $1 AND NOT EXISTS(SELECT 1 FROM account_suspensions s WHERE s.account_id=accounts.id)
   `, [input.email.trim().toLowerCase()]);
   const account = result.rows[0];
   const actual = await deriveKey(input.password, account?.password_salt ?? dummySalt, 64);
@@ -72,6 +74,7 @@ export async function getAccount(db, token) {
     FROM account_sessions
     JOIN accounts ON accounts.id = account_sessions.account_id
     WHERE token_hash = $1 AND expires_at > CURRENT_TIMESTAMP
+      AND NOT EXISTS(SELECT 1 FROM account_suspensions s WHERE s.account_id=accounts.id)
   `, [digest(token)]);
   return result.rows[0];
 }

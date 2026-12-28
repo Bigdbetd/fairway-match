@@ -187,7 +187,7 @@ export async function getMyRecords(db, accountId) {
   return {player:personal.rows[0] ?? {...zero},teams:teams.rows};
 }
 
-export async function getLeaderboards(db, filters) {
+export async function getLeaderboards(db, accountId, filters) {
   const city = filters.city ?? '';
   if (typeof city !== 'string' || city.length > 80 || city.includes('\0')) {
     throw new TypeError('Enter a valid city or leave it blank for nationwide rankings');
@@ -198,9 +198,9 @@ export async function getLeaderboards(db, filters) {
         rank() OVER (ORDER BY s.points DESC, s.wins DESC)::integer AS rank
       FROM player_stats s JOIN accounts a ON a.id = s.id
       JOIN golfer_profiles p ON p.account_id = s.id
-      WHERE p.discoverable AND ($1 = '' OR strpos(lower(p.city),lower($1)) > 0)
+      WHERE p.discoverable AND contact_allowed(ARRAY[$2,s.id]) AND ($1 = '' OR strpos(lower(p.city),lower($1)) > 0)
     ) SELECT rank,"displayName",city,played,wins,losses,ties,points FROM ranked
-      ORDER BY rank, lower("displayName"), id LIMIT 50`,[city.trim()]),
+      ORDER BY rank, lower("displayName"), id LIMIT 50`,[city.trim(),accountId]),
     db.query(`${outcomeRows}, ranked AS (
       SELECT d.name, p.city AS "firstCity", q.city AS "secondCity", s.id, ${statFields},
         rank() OVER (ORDER BY s.points DESC, s.wins DESC)::integer AS rank
@@ -208,9 +208,10 @@ export async function getLeaderboards(db, filters) {
       JOIN golfer_profiles p ON p.account_id = d.inviter_id
       JOIN golfer_profiles q ON q.account_id = d.invitee_id
       WHERE d.status = 'active' AND p.discoverable AND q.discoverable
+        AND contact_allowed(ARRAY[$2,d.inviter_id,d.invitee_id])
         AND ($1 = '' OR strpos(lower(p.city),lower($1)) > 0 OR strpos(lower(q.city),lower($1)) > 0)
     ) SELECT rank,name,"firstCity","secondCity",played,wins,losses,ties,points FROM ranked
-      ORDER BY rank,lower(name),id LIMIT 50`,[city.trim()])
+      ORDER BY rank,lower(name),id LIMIT 50`,[city.trim(),accountId])
   ]);
   return {players:players.rows,teams:teams.rows};
 }

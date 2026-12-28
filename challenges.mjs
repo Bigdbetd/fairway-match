@@ -80,6 +80,7 @@ export async function proposeChallenge(db, accountId, input) {
       AND $1 IN (a.inviter_id, a.invitee_id)
       AND NOT (ARRAY[a.inviter_id, a.invitee_id] && ARRAY[b.inviter_id, b.invitee_id])
       AND pa.discoverable AND pb.discoverable AND pc.discoverable AND pd.discoverable
+      AND contact_allowed(ARRAY[a.inviter_id,a.invitee_id,b.inviter_id,b.invitee_id])
       AND $6 > CURRENT_TIMESTAMP
     ON CONFLICT DO NOTHING
     RETURNING ${fields}
@@ -99,6 +100,7 @@ export async function listMyChallenges(db, accountId) {
       WHEN c.status = 'pending' AND c.tee_time <= CURRENT_TIMESTAMP THEN 'expired'
       ELSE c.status END AS status,
       c.participants, c.confirmed_by AS "confirmedBy",
+      NOT contact_allowed(c.participants) AS "contactRestricted",
       COALESCE((${eligibleResult}), FALSE) AS "canSubmitResult",
       ${resultProjection} AS result,
       ARRAY[p1.display_name, p2.display_name, p3.display_name, p4.display_name] AS names
@@ -123,7 +125,7 @@ export async function listMyChallenges(db, accountId) {
     confirmationCount: confirmedBy.length,
     hasConfirmed: confirmedBy.includes(accountId),
     players: participants.map((id, i) => ({
-      displayName: names[i],
+      id, displayName: names[i],
       team: i < 2 ? 'challenger' : 'opponent',
       confirmed: confirmedBy.includes(id)
     }))
@@ -133,7 +135,7 @@ export async function listMyChallenges(db, accountId) {
 const transitions = {
   confirm: {
     set: "confirmed_by = array_append(c.confirmed_by, $2), status = CASE WHEN cardinality(c.confirmed_by) = 3 THEN 'confirmed' ELSE 'pending' END",
-    where: "c.status = 'pending' AND NOT ($2 = ANY(c.confirmed_by))"
+    where: "c.status = 'pending' AND NOT ($2 = ANY(c.confirmed_by)) AND contact_allowed(c.participants)"
   },
   decline: { set: "status = 'declined'", where: "c.status = 'pending' AND NOT ($2 = ANY(c.confirmed_by))" },
   cancel: { set: "status = 'cancelled'", where: "c.status IN ('pending', 'confirmed')" }

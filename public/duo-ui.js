@@ -2,9 +2,9 @@ import { setupChallenges } from './challenge-ui.js';
 import { setupChat } from './chat-ui.js';
 
 // Built-in web preview for the first competitive matchmaking workflow.
-export function setupDuos(request, refreshRankings) {
-  const chatUI = setupChat(request);
-  const challengeUI = setupChallenges(request, chatUI.open, refreshRankings);
+export function setupDuos(request, refreshRankings, playerActions) {
+  const chatUI = setupChat(request, playerActions);
+  const challengeUI = setupChallenges(request, chatUI.open, refreshRankings, playerActions);
   const inviteForm = document.querySelector('#duo-invite');
   const selectedPartner = document.querySelector('#duo-partner');
   const myList = document.querySelector('#my-duos');
@@ -96,10 +96,12 @@ export function setupDuos(request, refreshRankings) {
           (duo.invitedByMe ? ' · Invitation sent' : ' · Invitation received') : '';
         line.textContent = `${duo.name} · ${duo.partnerName} · ${statusNames[duo.status]}${direction}`;
         item.append(line);
+        if (duo.contactRestricted) { const notice=document.createElement('p'); notice.textContent='Contact restricted'; item.append(notice); }
+        playerActions(item,duo.partnerId,duo.partnerName);
         if (duo.status === 'pending' && duo.invitedByMe) {
           addAction(item, duo, 'withdraw', 'Withdraw');
         } else if (duo.status === 'pending') {
-          addAction(item, duo, 'accept', 'Accept');
+          if (!duo.contactRestricted) addAction(item, duo, 'accept', 'Accept');
           addAction(item, duo, 'decline', 'Decline');
         } else if (duo.status === 'active') {
           addAction(item, duo, 'end', 'End duo');
@@ -175,5 +177,5 @@ export function setupDuos(request, refreshRankings) {
     }
   });
 
-  return { reset, choosePartner, refreshMyDuos, refreshChallenges: challengeUI.refresh, openChat: chatUI.open, refreshChat: chatUI.refresh };
+  return { reset, choosePartner, refreshMyDuos, refreshChallenges: challengeUI.refresh, openChat: chatUI.open, refreshChat: chatUI.refresh, clearSearch: () => { searchId++; hideInvite(); results.replaceChildren(); searchStatus.textContent=''; } };
 }

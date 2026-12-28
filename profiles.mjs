@@ -46,7 +46,7 @@ export async function findGolfers(db, accountId, filters) {
   const result = await db.query(`
     SELECT a.id, a.display_name AS "displayName", p.city, p.skill, p.availability
     FROM golfer_profiles p JOIN accounts a ON a.id = p.account_id
-    WHERE p.discoverable AND p.account_id <> $1
+    WHERE p.discoverable AND p.account_id <> $1 AND contact_allowed(ARRAY[$1,p.account_id])
       AND ($2 = '' OR strpos(lower(p.city), lower($2)) > 0)
       AND ($3 = '' OR p.skill = $3)
     ORDER BY lower(p.city), lower(a.display_name), a.id

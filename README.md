@@ -183,8 +183,8 @@ The challenge API test suite exercises four-person confirmation, concurrent conf
 - An accepted duo automatically has a private two-person thread. A challenge automatically has a private thread for its four participants; no additional group creation is necessary.
 - Open **Team chat** on a duo or **Match chat** on a challenge. Send text, refresh manually or leave the conversation open for its five-second foreground poll. The message body is rendered as text, not HTML, and limited to 1,000 characters.
 - Access is checked server-side for every request. Pending duo invitations do not grant access. Ended duos and cancelled, declined, expired or invalidated challenges remain readable by their participants but cannot accept messages. A chronological page contains the newest 50 messages, with a cursor for older pages.
-- The database atomically caps sending at 20 messages per account per fixed minute across all chats. Participants can report another member's message once, choosing a reason; reports are stored privately. Reports are not yet processed by a moderator dashboard, and general user blocking is not implemented.
-- This is messaging between existing teammates and match participants, not unsolicited direct messages between strangers. General direct-message requests, attachments, push notifications, blocking, moderation workflows, retention/account deletion, and scaling review remain separate release work.
+- The database atomically caps sending at 20 messages per account per fixed minute across all chats. Participants can report another member's message once, choosing a reason; reports are stored privately. Reports enter the restricted moderator review queue, and users can block unwanted contact.
+- This is messaging between existing teammates and match participants, not unsolicited direct messages between strangers. General direct-message requests, attachments, push notifications, moderation staffing and appeals, retention/account deletion, and scaling review remain separate release work.
 
 The API suite tests outsider denial, pre-acceptance denial, private thread separation, pagination, literal text, reporting scope, rate limiting and concurrent sends, and read-only behaviour. Docker CI runs the chat suite on PostgreSQL as well.
 
@@ -209,7 +209,7 @@ API (session required):
 | GET / POST | /api/tournaments/:id/chat | Private team conversation |
 | POST | /api/tournaments/:id/chat/:messageId/report | Report a message |
 
-The tournament integration suite covers search, validation, applicant privacy, unauthorized actions, concurrent approvals and duplicates, capacity, withdrawal, leaving and access revocation, reporting, cancellation and expiry. Docker CI also exercises this suite against PostgreSQL. Future work: listing abuse reports and moderation, listing/edit/spam limits, richer filters with real location data, event verification, larger rosters, pagination, notifications and native iOS/Android clients.
+The tournament integration suite covers search, validation, applicant privacy, unauthorized actions, concurrent approvals and duplicates, capacity, withdrawal, leaving and access revocation, reporting, cancellation and expiry. Docker CI also exercises this suite against PostgreSQL. Future work: listing/edit/spam limits, moderation staffing and appeals, richer filters with real location data, event verification, larger rosters, pagination, notifications and native iOS/Android clients.
 
 ## Competitive results, records and leaderboards (non-cash)
 
@@ -232,3 +232,23 @@ API (session required):
 | GET | /api/leaderboards?city= | Signed-in view of discoverable player and active duo rankings |
 
 The result integration suite covers eligibility, gross/match-play score validation, outsider access denial, duplicate and competing submissions, stale revisions, dispute and correction, concurrent confirmations, immutable final scores, exact records, tie rankings, opt-out privacy, ended teams and audit history. The Docker PostgreSQL workflow also runs the result suite.
+
+## Safety and moderation
+
+- A signed-in golfer can block another known golfer from discovery, a duo, challenge, tournament roster/application, joined casual round or message. Only the blocker can remove their block. A block is private; either direction prevents new invitations, accepts, challenges, tournament recruitment, casual round joins and discovery/leaderboard exposure between affected golfers. Group matchmaking checks the whole proposed roster. Suspended accounts are similarly excluded.
+- Existing shared duos, challenges and tournament chats become read-only when a block or suspension affects any member. Historical messages and commitments remain visible to their existing participants for context and reporting. Users can withdraw or decline requests, end a duo, cancel a future challenge/listing or leave a tournament/round where allowed. Hosts can cancel casual rounds; guests can leave. Existing verified records remain intact. Unblocking can reopen contact if no other restriction exists. A request already in flight when a block is committed may complete; later requests are checked against current restrictions.
+- Users can report discovered or previously encountered golfers, visible tournament openings, or another participant's message. Reports are unique per reporter and target; evidence is stored as a bounded snapshot of the specific reported content, not unrelated private conversations. Existing chat reports are backfilled idempotently when the app starts.
+- The **Moderator review** panel is displayed only for an account explicitly granted a database moderator role. The server enforces that role on every moderation endpoint. Moderators can dismiss a report, resolve it without removal, hide a reported message or cancel/redact a reported tournament listing, or suspend the reported account. They can restore an account from the suspension's originating report. Suspension revokes existing sessions and denies new sign-ins. A moderator cannot suspend themselves or other moderator accounts. Every review and side effect is recorded atomically with an audit event. Report snapshots remain available to authorized moderators after content removal.
+- Message removal is server-side; the open chat poll invalidates previously cached pages when a removal version changes. Removed listings are no longer discoverable, and their original details are retained in the relevant report evidence rather than shown to regular participants.
+- Moderator onboarding is **operator-only**. No role is created on signup and there is no default moderator. After independently verifying control of the intended staff account, an authorized database operator can provision it with a parameterized statement `INSERT INTO moderator_accounts(account_id) VALUES ($1) ON CONFLICT DO NOTHING`, binding the verified account ID. Revoke by deleting that exact role row. Never run this against an unverified account or expose database credentials. The CI suite provisions only its own disposable fixture in the local compose database.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | /api/safety | My blocks and moderator capability |
+| POST | /api/safety/block | targetId plus block/unblock |
+| POST | /api/safety/report | player/tournament, targetId and reason |
+| POST | /api/matches/:id/action | leave or cancel a future casual round |
+| GET | /api/moderation/reports?status=pending | Moderator-only review queue (50 most recent for the selected status) |
+| POST | /api/moderation/reports/:id/action | Moderator-only dismiss, resolve, remove-content, suspend-account or restore-account |
+
+The safety tests cover mutual contact restrictions, private blocks, nonmember denial, late invitation acceptance, roster checks, chat restriction, evidence snapshots and migration, report duplicates, moderator access restrictions, content removal, suspension/session revocation, role protection, restoration and audit events. Before a public beta, assign actual moderators and support contacts, define response/appeal procedures and retention, implement abuse/login/registration throttles and queue pagination, verify account recovery/deletion and complete privacy, security and operational reviews. This is a moderation tool, not a staffed moderation service or independently verified score/fraud system.

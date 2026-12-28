@@ -38,18 +38,20 @@ export async function initializeTournaments(db) {
 const details = `
   t.id, t.title, t.course, t.city, t.event_time AS "eventTime",
   t.format, t.preferred_skill AS "preferredSkill", t.capacity, t.notes,
-  a.display_name AS "hostName", cardinality(t.member_ids) + 1 AS "playerCount",
+  a.display_name AS "hostName", t.owner_id AS "hostId", cardinality(t.member_ids) + 1 AS "playerCount",
   CASE WHEN t.cancelled THEN 'cancelled' WHEN t.event_time <= CURRENT_TIMESTAMP THEN 'past'
        WHEN cardinality(t.member_ids) + 1 >= t.capacity THEN 'full' ELSE 'open' END AS status
 `;
 const active = 'NOT t.cancelled AND t.event_time > CURRENT_TIMESTAMP';
 const viewMine = `
   ${details},
+  NOT contact_allowed(ARRAY[$1,t.owner_id]||t.member_ids) AS "contactRestricted",
   CASE WHEN t.owner_id = $1 THEN 'host' WHEN $1 = ANY(t.member_ids) THEN 'member'
        WHEN $1 = ANY(t.pending_ids) THEN 'pending' ELSE 'closed' END AS role,
   CASE WHEN t.owner_id = $1 THEN COALESCE((
     SELECT jsonb_agg(jsonb_build_object('id', x.id, 'displayName', x.display_name,
-      'skill', CASE WHEN p.discoverable THEN p.skill ELSE NULL END) ORDER BY x.id)
+      'skill', CASE WHEN p.discoverable THEN p.skill ELSE NULL END,
+      'contactRestricted', NOT contact_allowed(ARRAY[t.owner_id,x.id]||t.member_ids)) ORDER BY x.id)
     FROM accounts x LEFT JOIN golfer_profiles p ON p.account_id = x.id
     WHERE x.id = ANY(t.pending_ids)), '[]'::jsonb) ELSE '[]'::jsonb END AS applicants,
   CASE WHEN t.owner_id = $1 OR $1 = ANY(t.member_ids) THEN COALESCE((
@@ -75,6 +77,7 @@ export async function discoverTournaments(db, accountId, filters) {
     WHERE ${active} AND cardinality(t.member_ids) + 1 < t.capacity
       AND cardinality(t.pending_ids) < 50 AND cardinality(t.pending_ids || t.closed_ids) < 200
       AND t.owner_id <> $1 AND NOT $1 = ANY(t.pending_ids || t.member_ids || t.closed_ids)
+      AND contact_allowed(ARRAY[$1,t.owner_id]||t.member_ids)
       AND ($2 = '' OR strpos(lower(t.city),lower($2)) > 0)
       AND ($3 = '' OR t.format = $3)
       AND ($4 = '' OR t.preferred_skill = $4 OR t.preferred_skill = 'any')
@@ -123,10 +126,10 @@ export async function actOnTournament(db, accountId, id, input) {
   const host = 't.owner_id = $2';
   const operations = {
     request: ["pending_ids = array_append(t.pending_ids,$3)", `NOT (${host}) AND NOT $3 = ANY(t.pending_ids || t.member_ids || t.closed_ids)
-      AND ${openSeat} AND cardinality(t.pending_ids) < 50 AND cardinality(t.pending_ids || t.closed_ids) < 200`],
+      AND ${openSeat} AND contact_allowed(ARRAY[$3,t.owner_id]||t.member_ids) AND cardinality(t.pending_ids) < 50 AND cardinality(t.pending_ids || t.closed_ids) < 200`],
     withdraw: ["pending_ids = array_remove(t.pending_ids,$3), closed_ids = array_append(t.closed_ids,$3)", pending],
     accept: ["pending_ids = array_remove(t.pending_ids,$3), member_ids = array_append(t.member_ids,$3)",
-      `${host} AND ${pending} AND ${openSeat}`],
+      `${host} AND ${pending} AND ${openSeat} AND contact_allowed(ARRAY[$3,t.owner_id]||t.member_ids)`],
     decline: ["pending_ids = array_remove(t.pending_ids,$3), closed_ids = array_append(t.closed_ids,$3)", `${host} AND ${pending}`],
     leave: ["member_ids = array_remove(t.member_ids,$3), closed_ids = array_append(t.closed_ids,$3)", '$3 = ANY(t.member_ids)'],
     cancel: ['cancelled = TRUE', `${host} AND $3 = $2`]

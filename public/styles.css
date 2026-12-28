@@ -99,3 +99,15 @@ label:has(input[type="checkbox"]) { display: flex; align-items: start; gap: .5re
 .record-points { text-align:right; flex-shrink:0; }
 #rank-status:empty { display:none; }
 @media (max-width:480px) { #ranking-section { padding:.75rem; } }
+
+#safety-section,#moderation-section { border:1px solid #b7c8bc; border-radius:.75rem; padding:1rem; min-width:0; }
+#safety-section h2,#moderation-section h2 {margin-top:0}
+#blocked-players,#moderation-queue {list-style:none;padding:0}
+#blocked-players li,.moderation-case {border-bottom:1px solid #d8e4db;padding:.75rem 0;overflow-wrap:anywhere}
+#safety-report {margin-top:1rem}
+.player-safety-actions {display:flex; flex-wrap:wrap; gap:.35rem;margin:.35rem 0}
+.player-safety-actions button,#blocked-players button {color:#174e36;background:#fff;border:1px solid #799183;font-size:.85rem;padding:.35rem .6rem;margin:0}
+.moderation-case button {margin:.35rem .3rem 0 0}
+.moderation-case p {white-space:pre-wrap; margin:.4rem 0}
+#safety-status:empty,#moderation-status:empty {display:none}
+@media(max-width:480px){#safety-section,#moderation-section{padding:.75rem}}

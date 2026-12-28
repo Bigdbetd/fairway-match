@@ -1,5 +1,5 @@
 // Non-cash 2v2 match proposal and unanimous confirmation preview.
-export function setupChallenges(request, openChat, refreshRankings) {
+export function setupChallenges(request, openChat, refreshRankings, playerActions) {
   const form = document.querySelector('#challenge-form');
   const opponent = document.querySelector('#challenge-opponent');
   const teamSelect = form.elements.challengerDuoId;
@@ -29,7 +29,7 @@ export function setupChallenges(request, openChat, refreshRankings) {
   }
 
   function setDuos(duos) {
-    activeDuos = duos.filter(duo => duo.status === 'active');
+    activeDuos = duos.filter(duo => duo.status === 'active' && !duo.contactRestricted);
     const previous = teamSelect.value;
     teamSelect.replaceChildren();
     for (const duo of activeDuos) {
@@ -240,11 +240,13 @@ export function setupChallenges(request, openChat, refreshRankings) {
         for (const player of challenge.players) {
           const member = document.createElement('li');
           member.textContent = `${player.displayName} — ${player.confirmed ? 'Confirmed' : 'Awaiting confirmation'}`;
+          playerActions(member,player.id,player.displayName);
           players.append(member);
         }
         item.append(heading, details, badge, players);
+        if (challenge.contactRestricted) appendText(item,'p','Contact restricted. Existing commitments can be cancelled where available.');
         if (challenge.status === 'pending' && !challenge.hasConfirmed) {
-          addAction(item, challenge, 'confirm', 'Confirm');
+          if (!challenge.contactRestricted) addAction(item, challenge, 'confirm', 'Confirm');
           addAction(item, challenge, 'decline', 'Decline');
         }
         if (['pending', 'confirmed'].includes(challenge.status) &&

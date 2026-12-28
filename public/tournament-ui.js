@@ -2,7 +2,7 @@ const formats = {scramble:'Scramble','best-ball':'Best ball','stroke-play':'Stro
 const states = {open:'Recruiting',full:'Team full',past:'Past event',cancelled:'Cancelled'};
 const roles = {host:'Hosting',member:'Team member',pending:'Request pending',closed:'No longer joining'};
 
-export function setupTournaments(request, openChat, refreshChat) {
+export function setupTournaments(request, openChat, refreshChat, playerActions, listingAction) {
   const create = document.querySelector('#tournament-create');
   const search = document.querySelector('#tournament-search');
   const mine = document.querySelector('#my-tournaments');
@@ -69,6 +69,9 @@ export function setupTournaments(request, openChat, refreshChat) {
     line(li, opening.playerCount + '/' + opening.capacity + ' players · ' + states[opening.status], 'tournament-state');
     line(li, 'Host: ' + opening.hostName + ' · ' + (opening.preferredSkill === 'any' ? 'All skill levels' : opening.preferredSkill + ' preferred'));
     if (opening.notes) line(li, opening.notes, 'tournament-notes');
+    playerActions(li,opening.hostId,opening.hostName);
+    listingAction(li,opening.id,opening.title,opening.hostId);
+    if (opening.contactRestricted) line(li,'Contact restricted.');
     if (!isMine) {
       action(li, opening, 'Request to join', 'request');
       return li;
@@ -77,6 +80,7 @@ export function setupTournaments(request, openChat, refreshChat) {
     const active = ['open','full'].includes(opening.status);
     if (opening.role === 'host' || opening.role === 'member') {
       if (opening.members.length) line(li, 'Teammates: ' + opening.members.map(m => m.displayName).join(', '));
+      for (const member of opening.members) playerActions(li,member.id,member.displayName);
       button(li, 'Tournament team chat', () => openChat('tournament', opening.id, opening.title));
     }
     if (active && opening.role === 'host') {
@@ -84,7 +88,8 @@ export function setupTournaments(request, openChat, refreshChat) {
         const row = document.createElement('div');
         row.className = 'tournament-applicant';
         line(row, applicant.displayName + (applicant.skill ? ' · ' + applicant.skill : ''));
-        if (opening.status === 'open') action(row, opening, 'Accept', 'accept', applicant.id);
+        if (opening.status === 'open' && !applicant.contactRestricted) action(row, opening, 'Accept', 'accept', applicant.id);
+        playerActions(row,applicant.id,applicant.displayName);
         action(row, opening, 'Decline', 'decline', applicant.id);
         li.append(row);
       }
@@ -152,5 +157,5 @@ export function setupTournaments(request, openChat, refreshChat) {
   });
   search.addEventListener('submit', e => { e.preventDefault(); discover(); });
   document.querySelector('#refresh-tournaments').addEventListener('click', refresh);
-  return {reset, refresh};
+  return {reset, refresh, clearSearch: () => { searched=false; searchId++; results.replaceChildren(); searchStatus.textContent=''; search.querySelector('button').disabled=false; }};
 }

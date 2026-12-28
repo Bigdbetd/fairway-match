@@ -47,13 +47,22 @@ export async function initializeChat(db) {
       PRIMARY KEY (message_id, reporter_id)
     )
   `);
+  await db.query(`
+    INSERT INTO safety_reports(kind,target_id,reported_account_id,reporter_id,reason,evidence,created_at)
+    SELECT 'message',m.id,m.sender_id,r.reporter_id,r.reason,
+      jsonb_build_object('body',m.body,'duoId',m.duo_id,'challengeId',m.challenge_id,'tournamentId',m.tournament_id),
+      r.created_at
+    FROM chat_message_reports r JOIN chat_messages m ON m.id=r.message_id
+    WHERE m.sender_id<>r.reporter_id ON CONFLICT DO NOTHING
+  `);
+
 }
 
 const destinations = {
   duo: {
     column: 'duo_id',
     access: `
-      SELECT d.id, d.status = 'active' AS can_send
+      SELECT d.id, (d.status = 'active' AND contact_allowed(ARRAY[d.inviter_id,d.invitee_id])) AS can_send
       FROM golf_duos d
       WHERE d.id = $1 AND $2 IN (d.inviter_id, d.invitee_id)
         AND d.status IN ('active', 'ended')
@@ -62,7 +71,7 @@ const destinations = {
   tournament: {
     column: 'tournament_id',
     access: `
-      SELECT t.id, (NOT t.cancelled AND t.event_time > CURRENT_TIMESTAMP) AS can_send
+      SELECT t.id, (NOT t.cancelled AND t.event_time > CURRENT_TIMESTAMP AND contact_allowed(ARRAY[t.owner_id]||t.member_ids)) AS can_send
       FROM tournament_openings t
       WHERE t.id = $1 AND (t.owner_id = $2 OR $2 = ANY(t.member_ids))
       FOR SHARE
@@ -72,7 +81,7 @@ const destinations = {
     column: 'challenge_id',
     access: `
       SELECT c.id,
-        (a.status = 'active' AND b.status = 'active'
+        (a.status = 'active' AND b.status = 'active' AND contact_allowed(c.participants)
           AND (c.status = 'confirmed' OR
                (c.status = 'pending' AND c.tee_time > CURRENT_TIMESTAMP))) AS can_send
       FROM duo_challenges c
@@ -95,23 +104,27 @@ export async function listChatMessages(db, kind, chatId, accountId, before = nul
   if (before !== null && !isId(before)) throw new TypeError('Invalid message cursor');
   const { rows } = await db.query(`
     WITH membership AS (${access})
-    SELECT membership.can_send, m.id, m."authorName", m.body, m."createdAt", m.mine, m.reported
+    SELECT membership.can_send, m.id, m."authorName", m."authorId", m.body, m."createdAt", m.mine, m.reported,
+      COALESCE((SELECT max(h.id) FROM safety_removed_content h JOIN chat_messages hidden ON hidden.id=h.target_id
+        WHERE h.kind='message' AND hidden.${column}=membership.id),0) AS "redactionVersion"
     FROM membership LEFT JOIN LATERAL (
-      SELECT messages.id, a.display_name AS "authorName", messages.body,
+      SELECT messages.id, a.display_name AS "authorName", messages.sender_id AS "authorId", messages.body,
         messages.created_at AS "createdAt", messages.sender_id = $2 AS mine,
         EXISTS (SELECT 1 FROM chat_message_reports r
                 WHERE r.message_id = messages.id AND r.reporter_id = $2) AS reported
       FROM chat_messages messages JOIN accounts a ON a.id = messages.sender_id
       WHERE messages.${column} = membership.id AND ($3::integer IS NULL OR messages.id < $3)
+        AND NOT EXISTS(SELECT 1 FROM safety_removed_content h WHERE h.kind='message' AND h.target_id=messages.id)
       ORDER BY messages.id DESC LIMIT ${pageSize + 1}
     ) m ON TRUE
     ORDER BY m.id DESC
   `, [chatId, accountId, before]);
   if (!rows.length) return null;
-  const messages = rows.filter(row => row.id !== null).map(({can_send, ...message}) => message);
+  const messages = rows.filter(row => row.id !== null).map(({can_send, redactionVersion, ...message}) => message);
   const page = messages.slice(0, pageSize);
   return {
     canSend: rows[0].can_send,
+    ...(rows[0].redactionVersion ? {redactionVersion:rows[0].redactionVersion} : {}),
     messages: page.reverse(),
     nextBefore: messages.length > pageSize ? page[0].id : null
   };
@@ -167,13 +180,19 @@ export async function reportChatMessage(db, kind, chatId, accountId, messageId, 
     throw new TypeError('Choose a valid report reason');
   }
   const { rows } = await db.query(`
-    WITH membership AS (${access})
-    INSERT INTO chat_message_reports (message_id, reporter_id, reason)
-    SELECT m.id, $2, $4
-    FROM chat_messages m JOIN membership ON membership.id = m.${column}
-    WHERE m.id = $3 AND m.sender_id <> $2
-    ON CONFLICT DO NOTHING
-    RETURNING message_id
+    WITH membership AS (${access}), recorded AS (
+      INSERT INTO chat_message_reports (message_id, reporter_id, reason)
+      SELECT m.id, $2, $4
+      FROM chat_messages m JOIN membership ON membership.id = m.${column}
+      WHERE m.id = $3 AND m.sender_id <> $2
+        AND NOT EXISTS(SELECT 1 FROM safety_removed_content h WHERE h.kind='message' AND h.target_id=m.id)
+      ON CONFLICT DO NOTHING RETURNING message_id,reporter_id,reason
+    )
+    INSERT INTO safety_reports(kind,target_id,reported_account_id,reporter_id,reason,evidence)
+    SELECT 'message',m.id,m.sender_id,r.reporter_id,r.reason,
+      jsonb_build_object('body',m.body,'duoId',m.duo_id,'challengeId',m.challenge_id,'tournamentId',m.tournament_id)
+    FROM recorded r JOIN chat_messages m ON m.id=r.message_id
+    ON CONFLICT DO NOTHING RETURNING id
   `, [chatId, accountId, messageId, reason]);
   return Boolean(rows.length);
 }

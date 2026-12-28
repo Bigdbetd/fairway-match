@@ -14,6 +14,30 @@
     <section id="account" hidden>
       <h2 id="account-name"></h2>
       <button id="sign-out" type="button">Sign out</button>
+      <section id="safety-section" aria-labelledby="safety-heading">
+        <h2 id="safety-heading">Safety and privacy</h2>
+        <p>Block unwanted contact or report harmful content. Blocking prevents new matchmaking and makes shared chats read-only. Past commitments remain until you leave or cancel.</p>
+        <p id="safety-status" role="status" aria-live="polite"></p>
+        <button id="refresh-safety" type="button">Refresh blocked golfers</button>
+        <ul id="blocked-players"></ul>
+        <form id="safety-report" hidden>
+          <h3>Submit a report</h3>
+          <p id="safety-report-target"></p>
+          <label>Reason <select name="reason"><option value="harassment">Harassment</option><option value="spam">Spam</option><option value="unsafe">Unsafe content</option><option value="other">Other</option></select></label>
+          <button type="submit">Send report for review</button>
+          <button type="button" id="safety-report-cancel">Cancel</button>
+        </form>
+      </section>
+      <section id="moderation-section" aria-labelledby="moderation-heading" hidden>
+        <h2 id="moderation-heading">Moderator review</h2>
+        <p>Restrict access only after reviewing a report. Actions are recorded.</p>
+        <form id="moderation-filter">
+          <label>Report status <select name="status"><option value="pending">Pending</option><option value="resolved">Resolved</option><option value="dismissed">Dismissed</option></select></label>
+          <button type="submit">Refresh moderation queue</button>
+        </form>
+        <p id="moderation-status" role="status" aria-live="polite"></p>
+        <ul id="moderation-queue"></ul>
+      </section>
       <form id="profile">
         <h2>My golfer profile</h2>
         <label>City <input name="city" maxlength="80" required></label>

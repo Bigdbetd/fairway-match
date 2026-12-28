@@ -40,7 +40,7 @@ export async function inviteDuo(db, accountId, input) {
     INSERT INTO golf_duos (inviter_id, invitee_id, name)
     SELECT $1, $2, $3
     WHERE EXISTS (
-      SELECT 1 FROM golfer_profiles WHERE account_id = $2 AND discoverable
+      SELECT 1 FROM golfer_profiles WHERE account_id = $2 AND discoverable AND contact_allowed(ARRAY[$1,$2])
     )
     ON CONFLICT DO NOTHING
     RETURNING id, name, status
@@ -51,6 +51,8 @@ export async function inviteDuo(db, accountId, input) {
 export async function listMyDuos(db, accountId) {
   const { rows } = await db.query(`
     SELECT d.id, d.name, d.status, d.inviter_id = $1 AS "invitedByMe",
+      CASE WHEN d.inviter_id = $1 THEN d.invitee_id ELSE d.inviter_id END AS "partnerId",
+      NOT contact_allowed(ARRAY[d.inviter_id,d.invitee_id]) AS "contactRestricted",
       CASE WHEN d.inviter_id = $1 THEN invitee.display_name
         ELSE inviter.display_name END AS "partnerName"
     FROM golf_duos d
@@ -65,7 +67,7 @@ export async function listMyDuos(db, accountId) {
 }
 
 const transitions = {
-  accept: ["active", "status = 'pending' AND invitee_id = $2"],
+  accept: ["active", "status = 'pending' AND invitee_id = $2 AND contact_allowed(ARRAY[inviter_id,invitee_id])"],
   decline: ["declined", "status = 'pending' AND invitee_id = $2"],
   withdraw: ["withdrawn", "status = 'pending' AND inviter_id = $2"],
   end: ["ended", "status = 'active' AND $2 IN (inviter_id, invitee_id)"]
@@ -102,6 +104,7 @@ export async function findDuos(db, accountId, filters) {
     JOIN golfer_profiles pa ON pa.account_id = a.id
     JOIN golfer_profiles pb ON pb.account_id = b.id
     WHERE d.status = 'active' AND pa.discoverable AND pb.discoverable
+      AND contact_allowed(ARRAY[$1,d.inviter_id,d.invitee_id])
       AND $1 NOT IN (d.inviter_id, d.invitee_id)
       AND ($2 = '' OR strpos(lower(pa.city), lower($2)) > 0
         OR strpos(lower(pb.city), lower($2)) > 0)
