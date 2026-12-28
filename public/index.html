@@ -14,6 +14,30 @@
     <section id="account" hidden>
       <h2 id="account-name"></h2>
       <button id="sign-out" type="button">Sign out</button>
+      <section id="safety-section" aria-labelledby="safety-heading">
+        <h2 id="safety-heading">Safety and privacy</h2>
+        <p>Block unwanted contact or report harmful content. Blocking prevents new matchmaking and makes shared chats read-only. Past commitments remain until you leave or cancel.</p>
+        <p id="safety-status" role="status" aria-live="polite"></p>
+        <button id="refresh-safety" type="button">Refresh blocked golfers</button>
+        <ul id="blocked-players"></ul>
+        <form id="safety-report" hidden>
+          <h3>Submit a report</h3>
+          <p id="safety-report-target"></p>
+          <label>Reason <select name="reason"><option value="harassment">Harassment</option><option value="spam">Spam</option><option value="unsafe">Unsafe content</option><option value="other">Other</option></select></label>
+          <button type="submit">Send report for review</button>
+          <button type="button" id="safety-report-cancel">Cancel</button>
+        </form>
+      </section>
+      <section id="moderation-section" aria-labelledby="moderation-heading" hidden>
+        <h2 id="moderation-heading">Moderator review</h2>
+        <p>Restrict access only after reviewing a report. Actions are recorded.</p>
+        <form id="moderation-filter">
+          <label>Report status <select name="status"><option value="pending">Pending</option><option value="resolved">Resolved</option><option value="dismissed">Dismissed</option></select></label>
+          <button type="submit">Refresh moderation queue</button>
+        </form>
+        <p id="moderation-status" role="status" aria-live="polite"></p>
+        <ul id="moderation-queue"></ul>
+      </section>
       <form id="profile">
         <h2>My golfer profile</h2>
         <label>City <input name="city" maxlength="80" required></label>
@@ -26,7 +50,7 @@
           </select>
         </label>
         <label>Availability <input name="availability" maxlength="120" placeholder="Saturday mornings"></label>
-        <label><input name="discoverable" type="checkbox"> Show my profile to signed-in golfers</label>
+        <label><input name="discoverable" type="checkbox"> Show my profile to signed-in golfers (including leaderboards)</label>
         <button>Save profile</button>
         <p id="profile-status" role="status"></p>
       </form>
@@ -45,6 +69,142 @@
         <p id="search-status" role="status"></p>
         <ul id="golfer-results"></ul>
       </form>
+      <section id="duo-section" aria-labelledby="duo-heading">
+        <h2 id="duo-heading">My duos</h2>
+        <p>Team up with a golfer. Both players must opt into discovery for the duo to appear in search.</p>
+        <form id="duo-invite" hidden>
+          <h3>Invite <span id="duo-partner"></span> to a duo</h3>
+          <label>Team name <input name="name" minlength="2" maxlength="60" required></label>
+          <button type="submit">Send invitation</button>
+          <button type="button" id="cancel-duo-invite">Cancel</button>
+        </form>
+        <p id="duo-status" role="status" aria-live="polite"></p>
+        <button id="refresh-duos" type="button">Refresh duos</button>
+        <ul id="my-duos" class="duo-list"></ul>
+        <form id="duo-search">
+          <h3>Discover duos</h3>
+          <label>City <input name="city" maxlength="80" placeholder="Search either player's city"></label>
+          <button>Find duos</button>
+          <p id="duo-search-status" role="status" aria-live="polite"></p>
+          <ul id="duo-results" class="duo-list"></ul>
+        </form>
+      </section>
+      <section id="challenge-section" aria-labelledby="challenge-heading">
+        <h2 id="challenge-heading">2v2 challenges</h2>
+        <p>Propose a non-cash match to another duo. All four players must confirm. Arrange the actual tee time with the golf course.</p>
+        <form id="challenge-form" hidden>
+          <h3>Challenge <span id="challenge-opponent"></span></h3>
+          <label>Your duo <select name="challengerDuoId" required></select></label>
+          <label>Course <input name="course" minlength="2" maxlength="100" required></label>
+          <label>Course city <input name="city" minlength="2" maxlength="80" required></label>
+          <label>Tee time (<span id="challenge-timezone">device local time</span>)
+            <input name="teeTime" type="datetime-local" required>
+          </label>
+          <label>Format
+            <select name="format">
+              <option value="scramble">Scramble</option>
+              <option value="best-ball">Best ball</option>
+              <option value="match-play">Match play</option>
+              <option value="stroke-play">Stroke play</option>
+            </select>
+          </label>
+          <button type="submit">Propose challenge</button>
+          <button type="button" id="cancel-challenge-form">Cancel</button>
+        </form>
+        <p id="challenge-status" role="status" aria-live="polite"></p>
+        <button id="refresh-challenges" type="button">Refresh challenges</button>
+        <ul id="challenge-list" class="challenge-list"></ul>
+      </section>
+      <section id="ranking-section" aria-labelledby="ranking-heading">
+        <h2 id="ranking-heading">Competitive records</h2>
+        <p>Only 2v2 scores confirmed by all four players count. Win = 3 points, tie = 1 point, loss = 0. Rankings sort by points, then wins. This is not a handicap rating.</p>
+        <h3>My player record</h3>
+        <div id="rank-personal" class="record-metrics"></div>
+        <h3>My team records</h3>
+        <ul id="rank-my-teams" class="record-list"></ul>
+        <form id="rank-filter">
+          <h3>Leaderboards</h3>
+          <label>City or state (blank = nationwide) <input name="city" maxlength="80" placeholder="Foley, AL"></label>
+          <button type="submit">Refresh rankings</button>
+          <p id="rank-status" role="status" aria-live="polite"></p>
+        </form>
+        <h3>Players</h3>
+        <ul id="rank-players" class="record-list"></ul>
+        <h3>Active duos</h3>
+        <ul id="rank-teams" class="record-list"></ul>
+        <p>Only discoverable golfers and active duos with two discoverable players appear on leaderboards.</p>
+      </section>
+      <section id="tournament-section" aria-labelledby="tournament-heading">
+        <h2 id="tournament-heading">Tournament partner finder</h2>
+        <p>Find teammates for a golf tournament. Listings are visible to signed-in golfers and do not register you for the actual event or process payments. Accepted teammates can read the team’s existing chat.</p>
+        <form id="tournament-create">
+          <h3>Post an opening</h3>
+          <label>Tournament name <input name="title" minlength="2" maxlength="100" required></label>
+          <label>Course <input name="course" minlength="2" maxlength="100" required></label>
+          <label>City and state <input name="city" minlength="2" maxlength="80" placeholder="Foley, AL" required></label>
+          <label>Event time (<span id="tournament-timezone">device local time</span>) <input name="eventTime" type="datetime-local" required></label>
+          <label>Format <select name="format">
+            <option value="scramble">Scramble</option><option value="best-ball">Best ball</option>
+            <option value="stroke-play">Stroke play</option><option value="match-play">Match play</option><option value="other">Other</option>
+          </select></label>
+          <label>Total team size (including you) <select name="capacity">
+            <option value="2">2 players</option><option value="3">3 players</option><option value="4" selected>4 players</option>
+          </select></label>
+          <label>Preferred skill level <select name="preferredSkill">
+            <option value="any">Any</option><option value="beginner">Beginner</option>
+            <option value="intermediate">Intermediate</option><option value="advanced">Advanced</option>
+          </select></label>
+          <label>Details (optional) <textarea name="notes" rows="3" maxlength="500" placeholder="Team goals or event details. No private contact information."></textarea></label>
+          <button type="submit">Post tournament opening</button>
+        </form>
+        <h3>My tournaments and requests</h3>
+        <p id="tournament-status" role="status" aria-live="polite"></p>
+        <button id="refresh-tournaments" type="button">Refresh tournaments</button>
+        <ul id="my-tournaments" class="tournament-list"></ul>
+        <form id="tournament-search">
+          <h3>Find tournaments</h3>
+          <label>City or state <input name="city" maxlength="80"></label>
+          <label>Format <select name="format">
+            <option value="">Any</option><option value="scramble">Scramble</option>
+            <option value="best-ball">Best ball</option><option value="stroke-play">Stroke play</option>
+            <option value="match-play">Match play</option><option value="other">Other</option>
+          </select></label>
+          <label>Skill preference <select name="skill">
+            <option value="">Any</option><option value="beginner">Beginner</option>
+            <option value="intermediate">Intermediate</option><option value="advanced">Advanced</option>
+          </select></label>
+          <button type="submit">Find tournament openings</button>
+          <p id="tournament-search-status" role="status" aria-live="polite"></p>
+          <ul id="tournament-results" class="tournament-list"></ul>
+        </form>
+      </section>
+      <section id="chat-section" aria-labelledby="chat-heading" hidden>
+        <h2 id="chat-heading" tabindex="-1">Chat</h2>
+        <button id="chat-close" type="button">Close chat</button>
+        <button id="chat-refresh" type="button">Refresh messages</button>
+        <p id="chat-status" role="status" aria-live="polite"></p>
+        <button id="chat-older" type="button" hidden>Load earlier messages</button>
+        <ul id="chat-messages" class="chat-messages" aria-label="Conversation"></ul>
+        <p id="chat-read-only" hidden>This conversation is read-only.</p>
+        <form id="chat-compose" hidden>
+          <label>Message <textarea name="body" maxlength="1000" rows="3" required></textarea></label>
+          <button type="submit">Send message</button>
+        </form>
+        <form id="chat-report" hidden>
+          <h3>Report message</h3>
+          <p id="chat-report-excerpt"></p>
+          <label>Reason
+            <select name="reason" required>
+              <option value="harassment">Harassment</option>
+              <option value="spam">Spam</option>
+              <option value="unsafe">Unsafe content</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <button type="submit">Submit report</button>
+          <button type="button" id="chat-report-cancel">Cancel</button>
+        </form>
+      </section>
       <form id="create-match">
         <h2>Create a match</h2>
         <label>Golf course <input name="course" minlength="2" maxlength="100" required></label>

@@ -149,3 +149,106 @@ The server creates the profile table on startup for both existing and new deploy
 ChatGPT assisted with implementation and review of the profile schema, validation, search and regression coverage. The integrated smoke test checks that discovery requires sign-in and that the requesting golfer can control profile visibility.
 
 Use the upcoming-matches filter to switch between all visible matches, rounds with open seats, and rounds you have joined. The filter applies to the most recent match list and keeps the current selection after refresh.
+
+
+## Competitive matchmaking development — duo invitations
+
+This is the first non-cash matchmaking slice, exposed in the existing mobile-responsive web interface. Native clients, general direct messaging and production readiness remain future work. The non-cash challenge and private team/match chat workflows are described below. No deposits, wagers or payouts are implemented.
+
+1. Sign in as two golfers, and enable discovery with a city and skill on both profiles.
+2. Find the other golfer by city or skill and choose **Invite to duo**. Enter a team name and send the invitation.
+3. The recipient signs in and refreshes **My duos**; accept or decline the invitation. The sender may withdraw a pending invitation. Either active member may end their duo.
+4. A third signed-in golfer can find the active duo by city only if both players have opted into discovery. Either member can opt out and remove the team from discovery.
+
+The API derives the requesting player from the session. Golfer discovery results now include the opt-in account ID for invitations. Database uniqueness prevents duplicate or reciprocal pending/active invitations for the same pair. The sender cannot accept their own invitation, and nonmembers cannot change a duo. Multiple distinct teams per golfer are allowed. This initial interface does not include live updates, notification delivery, blocking or invite rate limits; these are required before public release.
+
+`npm test` covers the previous workflows and the new duo API, including four players creating two teams, authorization, concurrent duplicate invitations, search visibility, and privacy opt-out. The Docker workflow additionally runs the round and duo suites against actual PostgreSQL.
+
+## 2v2 challenge scheduling (non-cash)
+
+Two active duos, each with two distinct golfers who opted into discovery, can now organize a competitive match in the web preview:
+
+1. Discover a rival duo and choose **Challenge duo**.
+2. Choose one of your active duos, enter the course and city, pick a future tee time in your device timezone, and select a format (scramble, best ball, match play, or stroke play).
+3. Proposing counts as one confirmation. Each of the other three players signs in, refreshes **2v2 challenges**, and explicitly confirms.
+4. Only after all four confirmations does the challenge display as scheduled. This coordinates the proposed game; it does not book or reserve a tee time at the course.
+5. A participant may decline an unconfirmed proposal or cancel a future challenge. Pending requests expire after the proposed tee time. Ending a duo before the tee time invalidates affected open challenges.
+
+Challenge records are visible only to the four participants. The API atomically validates membership, state, and confirmations; reciprocal proposals for the exact same teams and tee time cannot both remain open. Amounts, stakes, or wallet fields are not accepted. This slice does not prevent unrelated overlapping tee times or reserve a course, and does not yet implement rescheduling, push notifications or money. Private match chats are described below.
+
+The challenge API test suite exercises four-person confirmation, concurrent confirmations, authorization, cross-team overlap, duplicate proposals, opt-in visibility, expiry, ending a duo, and cancellation. The Docker smoke gate also runs this suite against PostgreSQL.
+
+## Private team and match chats
+
+- An accepted duo automatically has a private two-person thread. A challenge automatically has a private thread for its four participants; no additional group creation is necessary.
+- Open **Team chat** on a duo or **Match chat** on a challenge. Send text, refresh manually or leave the conversation open for its five-second foreground poll. The message body is rendered as text, not HTML, and limited to 1,000 characters.
+- Access is checked server-side for every request. Pending duo invitations do not grant access. Ended duos and cancelled, declined, expired or invalidated challenges remain readable by their participants but cannot accept messages. A chronological page contains the newest 50 messages, with a cursor for older pages.
+- The database atomically caps sending at 20 messages per account per fixed minute across all chats. Participants can report another member's message once, choosing a reason; reports are stored privately. Reports enter the restricted moderator review queue, and users can block unwanted contact.
+- This is messaging between existing teammates and match participants, not unsolicited direct messages between strangers. General direct-message requests, attachments, push notifications, moderation staffing and appeals, retention/account deletion, and scaling review remain separate release work.
+
+The API suite tests outsider denial, pre-acceptance denial, private thread separation, pagination, literal text, reporting scope, rate limiting and concurrent sends, and read-only behaviour. Docker CI runs the chat suite on PostgreSQL as well.
+
+
+## Tournament partner marketplace (non-cash)
+
+- In the signed-in web preview, open **Tournament partner finder**. Post a tournament name, course, city/state, future event time, format, preferred skill level, total team size (2–4 including the host), and optional notes. Listing creation explicitly shares the host display name and event details with signed-in golfers.
+- Search open listings by city/state text, tournament format and skill preference. This is a user-posted marketplace, not a tournament feed, GPS radius search, event registration service, course reservation, or payment processor. Skill preference is informational, not an eligibility restriction.
+- Request a spot; the host sees the applicant's display name and skill only if their profile is discoverable. Other applicants cannot see the queue. Hosts approve or decline requests. Applicants can withdraw, and accepted members can leave before the event. Closed requests cannot be submitted again on the same listing.
+- A single conditional PostgreSQL row update enforces host authority, membership, availability and remaining capacity in every recruitment transition. Simultaneous approvals cannot overfill the team. There are up to 50 pending requests per listing; discovery returns up to 50 openings, and the personal list returns up to 100 records.
+- A team chat is available to the host and approved members only. New members can see the existing conversation; people who leave lose access. An event whose start time passes or a cancelled listing becomes read-only for existing members. Tournament chats reuse the same text-only, report, pagination and account-wide sending limit features as match chats.
+- Hosts can cancel their listing (not the real tournament). Pending requests expire with the event. No official calendar, tee-time booking, entry-fee collection, prize pool, stakes, deposits, wallets or payments are implemented.
+
+API (session required):
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | /api/tournaments | My listings and requests |
+| GET | /api/tournaments/discover?city=&format=&skill= | Search open listings |
+| POST | /api/tournaments | Post an opening |
+| POST | /api/tournaments/:id/action | request, withdraw, accept, decline, leave or cancel; host accept/decline requires applicantId |
+| GET / POST | /api/tournaments/:id/chat | Private team conversation |
+| POST | /api/tournaments/:id/chat/:messageId/report | Report a message |
+
+The tournament integration suite covers search, validation, applicant privacy, unauthorized actions, concurrent approvals and duplicates, capacity, withdrawal, leaving and access revocation, reporting, cancellation and expiry. Docker CI also exercises this suite against PostgreSQL. Future work: listing/edit/spam limits, moderation staffing and appeals, richer filters with real location data, event verification, larger rosters, pagination, notifications and native iOS/Android clients.
+
+## Competitive results, records and leaderboards (non-cash)
+
+- Once an unanimously scheduled 2v2 challenge reaches its tee time, any of its four participants can submit a 9- or 18-hole result. A match that was cancelled, was never confirmed by all four golfers, or whose duo ended before tee time is ineligible.
+- Scramble, best ball and stroke play use **gross team stroke totals** (lower wins); match play uses **holes won** (higher wins). Ties are allowed. The configured format determines the scoring rule on the server. This is not hole-by-hole scoring, net handicaps or an official scorecard.
+- The submitting player approves the score. The three other participants, including both members of the opposing team, must independently approve the **same revision**. Before the final approval, any participant can dispute the result for a fixed reason; no points are awarded, and a corrected submission starts a new revision with fresh approvals.
+- Conditional row updates guard against duplicate submissions, stale approvals and concurrent actions. Each successful submission, confirmation and dispute writes a private server-side audit event with the score and approval snapshot in the same database statement. Verified results are immutable in this preview.
+- Player and team records are derived only from verified results: games played, wins, losses, ties, and points (3 per win, 1 per tie, 0 per loss). Both golfers on a team receive its outcome. Ended duos keep their private records; scores for a round started before a duo ended can still be verified.
+- Nationwide leaderboards rank by total points, then wins; equal values share the same rank. Players must have discoverable profiles; active ranked duos require both members to be discoverable. City/state text filters use the current profile city (either player's city for a duo). Personal records remain accessible to their owners even if they opt out of discovery. Each leaderboard displays up to 50 verified-result entries. No official rating, handicap, GPS radius search, prizes or wagers.
+- **Trust limitation:** This is participant-confirmed, not independently verified proof that a round happened. There is no anti-collusion system, course validation, admin score correction, external scorecard integration, season-based ranking, or moderator dispute resolution yet. Public launch needs moderation and abuse review before competitive records are relied upon.
+
+API (session required):
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | /api/challenges/:id/result | Submit holes, challengerScore, opponentScore and expectedRevision (0 for the first score) |
+| POST | /api/challenges/:id/result/action | confirm or dispute the current revision; dispute requires a reason |
+| GET | /api/challenges | Participant-only score and verification status |
+| GET | /api/records | My aggregate player and duo records |
+| GET | /api/leaderboards?city= | Signed-in view of discoverable player and active duo rankings |
+
+The result integration suite covers eligibility, gross/match-play score validation, outsider access denial, duplicate and competing submissions, stale revisions, dispute and correction, concurrent confirmations, immutable final scores, exact records, tie rankings, opt-out privacy, ended teams and audit history. The Docker PostgreSQL workflow also runs the result suite.
+
+## Safety and moderation
+
+- A signed-in golfer can block another known golfer from discovery, a duo, challenge, tournament roster/application, joined casual round or message. Only the blocker can remove their block. A block is private; either direction prevents new invitations, accepts, challenges, tournament recruitment, casual round joins and discovery/leaderboard exposure between affected golfers. Group matchmaking checks the whole proposed roster. Suspended accounts are similarly excluded.
+- Existing shared duos, challenges and tournament chats become read-only when a block or suspension affects any member. Historical messages and commitments remain visible to their existing participants for context and reporting. Users can withdraw or decline requests, end a duo, cancel a future challenge/listing or leave a tournament/round where allowed. Hosts can cancel casual rounds; guests can leave. Existing verified records remain intact. Unblocking can reopen contact if no other restriction exists. A request already in flight when a block is committed may complete; later requests are checked against current restrictions.
+- Users can report discovered or previously encountered golfers, visible tournament openings, or another participant's message. Reports are unique per reporter and target; evidence is stored as a bounded snapshot of the specific reported content, not unrelated private conversations. Existing chat reports are backfilled idempotently when the app starts.
+- The **Moderator review** panel is displayed only for an account explicitly granted a database moderator role. The server enforces that role on every moderation endpoint. Moderators can dismiss a report, resolve it without removal, hide a reported message or cancel/redact a reported tournament listing, or suspend the reported account. They can restore an account from the suspension's originating report. Suspension revokes existing sessions and denies new sign-ins. A moderator cannot suspend themselves or other moderator accounts. Every review and side effect is recorded atomically with an audit event. Report snapshots remain available to authorized moderators after content removal.
+- Message removal is server-side; the open chat poll invalidates previously cached pages when a removal version changes. Removed listings are no longer discoverable, and their original details are retained in the relevant report evidence rather than shown to regular participants.
+- Moderator onboarding is **operator-only**. No role is created on signup and there is no default moderator. After independently verifying control of the intended staff account, an authorized database operator can provision it with a parameterized statement `INSERT INTO moderator_accounts(account_id) VALUES ($1) ON CONFLICT DO NOTHING`, binding the verified account ID. Revoke by deleting that exact role row. Never run this against an unverified account or expose database credentials. The CI suite provisions only its own disposable fixture in the local compose database.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | /api/safety | My blocks and moderator capability |
+| POST | /api/safety/block | targetId plus block/unblock |
+| POST | /api/safety/report | player/tournament, targetId and reason |
+| POST | /api/matches/:id/action | leave or cancel a future casual round |
+| GET | /api/moderation/reports?status=pending | Moderator-only review queue (50 most recent for the selected status) |
+| POST | /api/moderation/reports/:id/action | Moderator-only dismiss, resolve, remove-content, suspend-account or restore-account |
+
+The safety tests cover mutual contact restrictions, private blocks, nonmember denial, late invitation acceptance, roster checks, chat restriction, evidence snapshots and migration, report duplicates, moderator access restrictions, content removal, suspension/session revocation, role protection, restoration and audit events. Before a public beta, assign actual moderators and support contacts, define response/appeal procedures and retention, implement abuse/login/registration throttles and queue pagination, verify account recovery/deletion and complete privacy, security and operational reviews. This is a moderation tool, not a staffed moderation service or independently verified score/fraud system.

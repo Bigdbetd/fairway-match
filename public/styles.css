@@ -14,3 +14,100 @@ input, select { min-width: 0; }
 select { font: inherit; color: inherit; padding: .5rem .7rem; border: 1px solid #799183; border-radius: .35rem; }
 label:has(input[type="checkbox"]) { display: flex; align-items: start; gap: .5rem; }
 #profile-status:empty, #search-status:empty, #golfer-results:empty { display: none; }
+
+#duo-section { border: 1px solid #b7c8bc; border-radius: .75rem; padding: 1rem; min-width: 0; }
+#duo-section h2 { margin-top: 0; }
+#duo-invite, #duo-search { margin-top: 1rem; }
+#duo-section h3 { margin-top: 0; }
+.duo-list, #golfer-results { padding: 0; list-style: none; }
+.duo-list li, #golfer-results li { border-bottom: 1px solid #d8e4db; padding: .75rem 0; overflow-wrap: anywhere; }
+.duo-list li p, #golfer-results li p { margin: 0 0 .5rem; }
+#duo-section button + button { margin-left: .5rem; }
+#duo-status:empty, #duo-search-status:empty, .duo-list:empty { display: none; }
+@media (max-width: 480px) {
+  main { margin: 1rem auto; }
+  #account, form { padding: .75rem; }
+  #duo-section { padding: .75rem; }
+  button { min-height: 44px; }
+}
+
+#challenge-section { border: 1px solid #b7c8bc; border-radius: .75rem; padding: 1rem; min-width: 0; }
+#challenge-section h2 { margin-top: 0; }
+#challenge-form { margin-top: 1rem; }
+#challenge-form h3, .challenge-list h3 { margin-top: 0; }
+.challenge-list { list-style: none; padding: 0; }
+.challenge-list > li { border-bottom: 1px solid #d8e4db; padding: 1rem 0; overflow-wrap: anywhere; }
+.challenge-list > li > p { margin: .25rem 0; }
+.challenge-state { font-weight: 600; color: #174e36; }
+.challenge-players { margin: .75rem 0; padding-left: 1.5rem; }
+#challenge-section button + button { margin-left: .5rem; }
+#challenge-status:empty, .challenge-list:empty { display: none; }
+@media (max-width: 480px) { #challenge-section { padding: .75rem; } }
+
+#chat-section { border: 1px solid #b7c8bc; border-radius: .75rem; padding: 1rem; min-width: 0; }
+#chat-section h2 { margin-top: 0; overflow-wrap: anywhere; }
+#chat-section h3 { margin-top: 0; }
+#chat-section button + button { margin-left: .5rem; }
+#chat-older { margin-top: 1rem; }
+.chat-messages { list-style: none; display: grid; gap: .7rem; padding: 0; }
+.chat-message { background: #f1f5ef; border: 1px solid #d8e4db; border-radius: .7rem;
+  padding: .7rem; max-width: 90%; overflow-wrap: anywhere; justify-self: start; }
+.chat-message.mine { background: #dcefe0; justify-self: end; }
+.chat-meta { color: #52665a; font-size: .8rem; margin: 0 0 .25rem; }
+.chat-body { white-space: pre-wrap; margin: .3rem 0; }
+.chat-report-button { color: #174e36; background: transparent; padding: .15rem .45rem; font-size: .8rem; border: 1px solid #b7c8bc; }
+#chat-compose, #chat-report { margin-top: 1rem; }
+#chat-compose textarea { font: inherit; width: 100%; min-width: 0; box-sizing: border-box;
+  border: 1px solid #799183; border-radius: .35rem; padding: .5rem; resize: vertical; }
+#chat-report-excerpt { overflow-wrap: anywhere; }
+#chat-status:empty { display: none; }
+@media (max-width: 480px) { #chat-section { padding: .75rem; } }
+
+#tournament-section { border: 1px solid #b7c8bc; border-radius: .75rem; padding: 1rem; min-width: 0; }
+#tournament-section h2, #tournament-create h3, #tournament-search h3 { margin-top: 0; }
+#tournament-create textarea { font: inherit; width: 100%; min-width: 0; box-sizing: border-box;
+  border: 1px solid #799183; border-radius: .35rem; padding: .5rem; resize: vertical; }
+.tournament-list { list-style: none; padding: 0; }
+.tournament-list > li { border-bottom: 1px solid #d8e4db; padding: 1rem 0; overflow-wrap: anywhere; }
+.tournament-list h3 { margin: 0 0 .4rem; }
+.tournament-list p { margin: .25rem 0; }
+.tournament-state { font-weight: 600; color: #174e36; }
+.tournament-notes { white-space: pre-wrap; }
+.tournament-applicant { background: #f1f5ef; padding: .6rem; border-radius: .35rem; margin: .65rem 0; }
+.tournament-list button { margin: .5rem .35rem 0 0; }
+#tournament-status:empty, #tournament-search-status:empty, .tournament-list:empty { display: none; }
+@media (max-width: 480px) { #tournament-section { padding: .75rem; } }
+
+.result-panel { margin-top: 1rem; border-top: 1px solid #d8e4db; padding-top: .85rem; }
+.result-panel h4 { margin: 0 0 .5rem; }
+.result-form { margin: .75rem 0; padding: .75rem; }
+.result-scores { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; }
+.result-scores > div { background: #f1f5ef; border-radius: .5rem; padding: .65rem; overflow-wrap: anywhere; }
+.result-scores strong { display:block; font-size: 1.7rem; font-variant-numeric: tabular-nums; }
+#ranking-section { border: 1px solid #b7c8bc; border-radius: .75rem; padding: 1rem; min-width: 0; }
+#ranking-section h2, #rank-filter h3 { margin-top: 0; }
+.record-metrics { display: grid; grid-template-columns: repeat(auto-fit,minmax(4rem,1fr)); gap: .5rem; }
+.record-metrics > div { background: #edf5ec; border-radius: .5rem; padding: .5rem; }
+.record-metrics strong, .record-points strong { display:block; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.record-metrics span,.record-points span { color:#53675a; font-size:.8rem; }
+.record-list { list-style:none; padding:0; }
+.record-row { display: flex; align-items: center; gap: .75rem; padding:.75rem 0; border-bottom:1px solid #d8e4db; min-width:0; }
+.record-row > div:nth-last-child(2) { flex:1; min-width:0; overflow-wrap:anywhere; }
+.record-row p { margin: .15rem 0; }
+.record-location { color:#53675a; font-size:.8rem; }
+.record-rank { color:#174e36; font-variant-numeric:tabular-nums; }
+.record-points { text-align:right; flex-shrink:0; }
+#rank-status:empty { display:none; }
+@media (max-width:480px) { #ranking-section { padding:.75rem; } }
+
+#safety-section,#moderation-section { border:1px solid #b7c8bc; border-radius:.75rem; padding:1rem; min-width:0; }
+#safety-section h2,#moderation-section h2 {margin-top:0}
+#blocked-players,#moderation-queue {list-style:none;padding:0}
+#blocked-players li,.moderation-case {border-bottom:1px solid #d8e4db;padding:.75rem 0;overflow-wrap:anywhere}
+#safety-report {margin-top:1rem}
+.player-safety-actions {display:flex; flex-wrap:wrap; gap:.35rem;margin:.35rem 0}
+.player-safety-actions button,#blocked-players button {color:#174e36;background:#fff;border:1px solid #799183;font-size:.85rem;padding:.35rem .6rem;margin:0}
+.moderation-case button {margin:.35rem .3rem 0 0}
+.moderation-case p {white-space:pre-wrap; margin:.4rem 0}
+#safety-status:empty,#moderation-status:empty {display:none}
+@media(max-width:480px){#safety-section,#moderation-section{padding:.75rem}}

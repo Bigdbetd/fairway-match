@@ -1,3 +1,8 @@
+import { setupSafety } from './safety-ui.js';
+import { setupRankings } from './ranking-ui.js';
+import { setupTournaments } from './tournament-ui.js';
+import { setupDuos } from './duo-ui.js';
+
 const forms = document.querySelector('#forms');
 const accountPanel = document.querySelector('#account');
 const status = document.querySelector('#status');
@@ -11,6 +16,10 @@ const signInForm = document.querySelector('#sign-in');
 function showAccount(account) {
   forms.hidden = Boolean(account);
   accountPanel.hidden = !account;
+  safetyUI.reset(account);
+  rankingUI.reset(Boolean(account));
+  duoUI.reset(Boolean(account));
+  tournamentUI.reset(Boolean(account));
   if (!account) {
     matchRequest += 1;
     upcomingMatches = [];
@@ -33,9 +42,25 @@ async function request(path, data) {
   });
   if (response.status === 204) return {};
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error ?? 'Request failed');
+  if (!response.ok) {
+    if (response.status === 401 && !accountPanel.hidden && path !== '/api/sessions') {
+      showAccount();
+      status.textContent = 'Your session is no longer available. Sign in again.';
+    }
+    throw new Error(result.error ?? 'Request failed');
+  }
   return result;
 }
+
+const safetyUI = setupSafety(request, async () => {
+  golferResults.replaceChildren();
+  duoUI.clearSearch();
+  tournamentUI.clearSearch();
+  await Promise.all([refreshMatches(),duoUI.refreshMyDuos(),duoUI.refreshChallenges(),duoUI.refreshChat(),tournamentUI.refresh(),rankingUI.refresh()]);
+});
+const rankingUI = setupRankings(request);
+const duoUI = setupDuos(request, rankingUI.refresh, safetyUI.playerActions);
+const tournamentUI = setupTournaments(request, duoUI.openChat, duoUI.refreshChat, safetyUI.playerActions, safetyUI.listingAction);
 
 function renderMatches() {
   const matches = upcomingMatches.filter((match) => {
@@ -56,7 +81,26 @@ function renderMatches() {
     details.textContent = `${match.course} · ${teeTime} · ${formatNames[match.format]} · ${match.playerCount}/${match.capacity} players`;
     item.append(details);
     if (match.joined) {
-      item.append('Joined');
+      item.append(match.contactRestricted ? 'Joined · Contact restricted' : 'Joined');
+      for (const golfer of match.roster) {
+        const member=document.createElement('div');
+        member.textContent=golfer.displayName;
+        safetyUI.playerActions(member,golfer.id,golfer.displayName);
+        item.append(member);
+      }
+      const leave=document.createElement('button');
+      leave.type='button'; leave.textContent=match.organizedByMe?'Cancel round':'Leave round';
+      leave.addEventListener('click',async()=>{
+        if(!window.confirm(match.organizedByMe?'Cancel this round for all players?':'Leave this round?')) return;
+        leave.disabled=true;
+        try {
+          await request('/api/matches/'+match.id+'/action',{action:match.organizedByMe?'cancel':'leave'});
+          status.textContent='Round updated.';
+          await refreshMatches();
+        } catch(error) {status.textContent=error.message;}
+        finally {leave.disabled=false;}
+      });
+      item.append(leave);
     } else {
       const join = document.createElement('button');
       join.type = 'button';
@@ -149,6 +193,7 @@ profileForm.addEventListener('submit', async (event) => {
     if (!accountPanel.hidden) {
       fillProfile(profile);
       profileStatus.textContent = 'Profile saved.';
+      await rankingUI.refresh();
     }
   } catch (error) {
     profileStatus.textContent = error.message;
@@ -170,7 +215,14 @@ searchForm.addEventListener('submit', async (event) => {
     searchStatus.textContent = golfers.length ? '' : 'No golfers match these filters.';
     for (const golfer of golfers) {
       const item = document.createElement('li');
-      item.textContent = [golfer.displayName, golfer.city, golfer.skill, golfer.availability].filter(Boolean).join(' · ');
+      const details = document.createElement('p');
+      details.textContent = [golfer.displayName, golfer.city, golfer.skill, golfer.availability].filter(Boolean).join(' · ');
+      const invite = document.createElement('button');
+      invite.type = 'button';
+      invite.textContent = 'Invite to duo';
+      invite.addEventListener('click', () => duoUI.choosePartner(golfer));
+      item.append(details, invite);
+      safetyUI.playerActions(item,golfer.id,golfer.displayName);
       golferResults.append(item);
     }
   } catch (error) {
@@ -190,7 +242,7 @@ handleForm('#register', async (fields) => {
 handleForm('#sign-in', async (fields) => {
   const { account } = await request('/api/sessions', fields);
   showAccount(account);
-  await Promise.all([loadProfile(), refreshMatches()]);
+  await Promise.all([loadProfile(), refreshMatches(), duoUI.refreshMyDuos(), duoUI.refreshChallenges(), tournamentUI.refresh(), rankingUI.refresh(), safetyUI.refresh()]);
 });
 
 handleForm('#create-match', async (fields) => {
@@ -217,7 +269,7 @@ const session = await fetch('/api/session').catch(() => null);
 if (session?.ok) {
   const { account } = await session.json();
   showAccount(account);
-  await Promise.all([loadProfile(), refreshMatches()]);
+  await Promise.all([loadProfile(), refreshMatches(), duoUI.refreshMyDuos(), duoUI.refreshChallenges(), tournamentUI.refresh(), rankingUI.refresh(), safetyUI.refresh()]);
 } else {
   showAccount();
   if (session?.status !== 401) status.textContent = 'Account service is temporarily unavailable.';
