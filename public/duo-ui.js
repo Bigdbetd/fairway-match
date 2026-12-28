@@ -1,5 +1,8 @@
+import { setupChallenges } from './challenge-ui.js';
+
 // Built-in web preview for the first competitive matchmaking workflow.
 export function setupDuos(request) {
+  const challengeUI = setupChallenges(request);
   const inviteForm = document.querySelector('#duo-invite');
   const selectedPartner = document.querySelector('#duo-partner');
   const myList = document.querySelector('#my-duos');
@@ -25,6 +28,7 @@ export function setupDuos(request) {
     refreshId++;
     searchId++;
     signedIn = active;
+    challengeUI.reset(active);
     hideInvite();
     myList.replaceChildren();
     duoStatus.textContent = '';
@@ -54,7 +58,7 @@ export function setupDuos(request) {
         await request(`/api/duos/${duo.id}/action`, { action });
         if (generation !== epoch) return;
         duoStatus.textContent = 'Duo updated.';
-        await refreshMyDuos();
+        await Promise.all([refreshMyDuos(), challengeUI.refresh()]);
       } catch (error) {
         if (generation === epoch) duoStatus.textContent = error.message;
       } finally {
@@ -75,6 +79,7 @@ export function setupDuos(request) {
     try {
       const { duos } = await request('/api/duos');
       if (!signedIn || generation !== epoch || id !== refreshId) return;
+      challengeUI.setDuos(duos);
       myList.replaceChildren();
       if (!duos.length) {
         const item = document.createElement('li');
@@ -146,7 +151,11 @@ export function setupDuos(request) {
         name.textContent = duo.name;
         const members = document.createElement('p');
         members.textContent = `${duo.firstName} (${duo.firstCity}, ${duo.firstSkill}) · ${duo.secondName} (${duo.secondCity}, ${duo.secondSkill})`;
-        item.append(name, members);
+        const challenge = document.createElement('button');
+        challenge.type = 'button';
+        challenge.textContent = 'Challenge duo';
+        challenge.addEventListener('click', () => challengeUI.chooseOpponent(duo));
+        item.append(name, members, challenge);
         results.append(item);
       }
     } catch (error) {
@@ -156,5 +165,5 @@ export function setupDuos(request) {
     }
   });
 
-  return { reset, choosePartner, refreshMyDuos };
+  return { reset, choosePartner, refreshMyDuos, refreshChallenges: challengeUI.refresh };
 }

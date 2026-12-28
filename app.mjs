@@ -6,6 +6,7 @@ import { createMatch, joinMatch, listMatches } from './matches.mjs';
 
 import { findGolfers, getProfile, saveProfile } from './profiles.mjs';
 import { changeDuo, findDuos, inviteDuo, listMyDuos } from './duos.mjs';
+import { actOnChallenge, listMyChallenges, proposeChallenge } from './challenges.mjs';
 
 const cookieName = 'fairway_session';
 
@@ -76,7 +77,7 @@ export function createApp(db, { secureCookies = true } = {}) {
     res.sendStatus(204);
   });
 
-  app.use(['/api/matches', '/api/profile', '/api/golfers', '/api/duos'], async (req, res, next) => {
+  app.use(['/api/matches', '/api/profile', '/api/golfers', '/api/duos', '/api/challenges'], async (req, res, next) => {
     const account = await getAccount(db, readToken(req));
     if (!account) return res.status(401).json({ error: 'Sign in to continue' });
     res.locals.account = account;
@@ -134,6 +135,34 @@ export function createApp(db, { secureCookies = true } = {}) {
     }
     if (!duo) return res.status(409).json({ error: 'Duo unavailable for that action' });
     res.json({ duo });
+  });
+
+  app.get('/api/challenges', async (_req, res) => {
+    res.json({ challenges: await listMyChallenges(db, res.locals.account.id) });
+  });
+
+  app.post('/api/challenges', async (req, res) => {
+    let challenge;
+    try {
+      challenge = await proposeChallenge(db, res.locals.account.id, req.body);
+    } catch (error) {
+      if (error instanceof TypeError) return res.status(400).json({ error: error.message });
+      throw error;
+    }
+    if (!challenge) return res.status(409).json({ error: 'Challenge unavailable: both active teams must opt in, have four distinct members, and not already share this tee time' });
+    res.status(201).json({ challenge });
+  });
+
+  app.post('/api/challenges/:id/action', async (req, res) => {
+    let challenge;
+    try {
+      challenge = await actOnChallenge(db, res.locals.account.id, Number(req.params.id), req.body?.action);
+    } catch (error) {
+      if (error instanceof TypeError) return res.status(400).json({ error: error.message });
+      throw error;
+    }
+    if (!challenge) return res.status(409).json({ error: 'Challenge unavailable for that action' });
+    res.json({ challenge });
   });
 
   app.post('/api/matches', async (req, res) => {

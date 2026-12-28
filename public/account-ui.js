@@ -201,7 +201,7 @@ handleForm('#register', async (fields) => {
 handleForm('#sign-in', async (fields) => {
   const { account } = await request('/api/sessions', fields);
   showAccount(account);
-  await Promise.all([loadProfile(), refreshMatches(), duoUI.refreshMyDuos()]);
+  await Promise.all([loadProfile(), refreshMatches(), duoUI.refreshMyDuos(), duoUI.refreshChallenges()]);
 });
 
 handleForm('#create-match', async (fields) => {
@@ -228,7 +228,7 @@ const session = await fetch('/api/session').catch(() => null);
 if (session?.ok) {
   const { account } = await session.json();
   showAccount(account);
-  await Promise.all([loadProfile(), refreshMatches(), duoUI.refreshMyDuos()]);
+  await Promise.all([loadProfile(), refreshMatches(), duoUI.refreshMyDuos(), duoUI.refreshChallenges()]);
 } else {
   showAccount();
   if (session?.status !== 401) status.textContent = 'Account service is temporarily unavailable.';

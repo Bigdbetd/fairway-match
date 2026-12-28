@@ -4,6 +4,7 @@ import { initializeMatches } from './matches.mjs';
 import { initializeProfiles } from './profiles.mjs';
 import { createApp } from './app.mjs';
 import { initializeDuos } from './duos.mjs';
+import { initializeChallenges } from './challenges.mjs';
 
 if (!process.env.DATABASE_URL) throw new Error('Set DATABASE_URL before starting Fairway Match');
 const db = new pg.Pool({ connectionString: process.env.DATABASE_URL });
@@ -12,6 +13,7 @@ await initializeAccounts(db);
 await initializeMatches(db);
 await initializeProfiles(db);
 await initializeDuos(db);
+await initializeChallenges(db);
 
 const secureCookies = process.env.NODE_ENV === 'production';
 const port = Number(process.env.PORT ?? 8080);

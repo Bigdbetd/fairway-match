@@ -153,7 +153,7 @@ Use the upcoming-matches filter to switch between all visible matches, rounds wi
 
 ## Competitive matchmaking development — duo invitations
 
-This is the first non-cash matchmaking slice, exposed in the existing mobile-responsive web interface. Native clients, match challenges, messaging, and scoring remain future work. No deposits, wagers or payouts are implemented.
+This is the first non-cash matchmaking slice, exposed in the existing mobile-responsive web interface. Native clients, messaging, and scoring remain future work. The non-cash challenge workflow is described below. No deposits, wagers or payouts are implemented.
 
 1. Sign in as two golfers, and enable discovery with a city and skill on both profiles.
 2. Find the other golfer by city or skill and choose **Invite to duo**. Enter a team name and send the invitation.
@@ -163,3 +163,17 @@ This is the first non-cash matchmaking slice, exposed in the existing mobile-res
 The API derives the requesting player from the session. Golfer discovery results now include the opt-in account ID for invitations. Database uniqueness prevents duplicate or reciprocal pending/active invitations for the same pair. The sender cannot accept their own invitation, and nonmembers cannot change a duo. Multiple distinct teams per golfer are allowed. This initial interface does not include live updates, notification delivery, blocking or invite rate limits; these are required before public release.
 
 `npm test` covers the previous workflows and the new duo API, including four players creating two teams, authorization, concurrent duplicate invitations, search visibility, and privacy opt-out. The Docker workflow additionally runs the round and duo suites against actual PostgreSQL.
+
+## 2v2 challenge scheduling (non-cash)
+
+Two active duos, each with two distinct golfers who opted into discovery, can now organize a competitive match in the web preview:
+
+1. Discover a rival duo and choose **Challenge duo**.
+2. Choose one of your active duos, enter the course and city, pick a future tee time in your device timezone, and select a format (scramble, best ball, match play, or stroke play).
+3. Proposing counts as one confirmation. Each of the other three players signs in, refreshes **2v2 challenges**, and explicitly confirms.
+4. Only after all four confirmations does the challenge display as scheduled. This coordinates the proposed game; it does not book or reserve a tee time at the course.
+5. A participant may decline an unconfirmed proposal or cancel a future challenge. Pending requests expire after the proposed tee time. Ending a duo before the tee time invalidates affected open challenges.
+
+Challenge records are visible only to the four participants. The API atomically validates membership, state, and confirmations; reciprocal proposals for the exact same teams and tee time cannot both remain open. Amounts, stakes, or wallet fields are not accepted. This slice does not prevent unrelated overlapping tee times or reserve a course, and does not yet implement rescheduling, real-time notifications, messaging, scores, or money.
+
+The challenge API test suite exercises four-person confirmation, concurrent confirmations, authorization, cross-team overlap, duplicate proposals, opt-in visibility, expiry, ending a duo, and cancellation. The Docker smoke gate also runs this suite against PostgreSQL.

@@ -11,9 +11,12 @@ export async function initializeDuos(db) {
       status text NOT NULL DEFAULT 'pending'
         CHECK (status IN ('pending', 'active', 'declined', 'withdrawn', 'ended')),
       created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      ended_at timestamptz,
       CHECK (inviter_id <> invitee_id)
     )
   `);
+  // Add the end timestamp for instances that already have the first duo schema.
+  await db.query('ALTER TABLE golf_duos ADD COLUMN IF NOT EXISTS ended_at timestamptz');
   // Prevent duplicate or reciprocal open invitations for the same pair,
   // including concurrent requests. A golfer may play on multiple distinct duos.
   await db.query(`
@@ -76,7 +79,8 @@ export async function changeDuo(db, accountId, duoId, action) {
   // Authorize the actor and compare the current status in the same update.
   // Only the intended recipient can accept or decline a pending invitation.
   const { rows } = await db.query(`
-    UPDATE golf_duos SET status = $3
+    UPDATE golf_duos SET status = $3,
+      ended_at = CASE WHEN $3 = 'ended' THEN CURRENT_TIMESTAMP ELSE ended_at END
     WHERE id = $1 AND ${condition}
     RETURNING id, name, status
   `, [duoId, accountId, status]);

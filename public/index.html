@@ -65,6 +65,32 @@
           <ul id="duo-results" class="duo-list"></ul>
         </form>
       </section>
+      <section id="challenge-section" aria-labelledby="challenge-heading">
+        <h2 id="challenge-heading">2v2 challenges</h2>
+        <p>Propose a non-cash match to another duo. All four players must confirm. Arrange the actual tee time with the golf course.</p>
+        <form id="challenge-form" hidden>
+          <h3>Challenge <span id="challenge-opponent"></span></h3>
+          <label>Your duo <select name="challengerDuoId" required></select></label>
+          <label>Course <input name="course" minlength="2" maxlength="100" required></label>
+          <label>Course city <input name="city" minlength="2" maxlength="80" required></label>
+          <label>Tee time (<span id="challenge-timezone">device local time</span>)
+            <input name="teeTime" type="datetime-local" required>
+          </label>
+          <label>Format
+            <select name="format">
+              <option value="scramble">Scramble</option>
+              <option value="best-ball">Best ball</option>
+              <option value="match-play">Match play</option>
+              <option value="stroke-play">Stroke play</option>
+            </select>
+          </label>
+          <button type="submit">Propose challenge</button>
+          <button type="button" id="cancel-challenge-form">Cancel</button>
+        </form>
+        <p id="challenge-status" role="status" aria-live="polite"></p>
+        <button id="refresh-challenges" type="button">Refresh challenges</button>
+        <ul id="challenge-list" class="challenge-list"></ul>
+      </section>
       <form id="create-match">
         <h2>Create a match</h2>
         <label>Golf course <input name="course" minlength="2" maxlength="100" required></label>
